@@ -1,0 +1,70 @@
+name: Protected Deployment (Template)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: 'Target deployment environment'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  verify-before-deploy:
+    name: Security, Lint & Build Gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Opastar secret & configuration guard
+        run: node .github/scripts/check-secrets.mjs
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Type-check
+        run: npm run lint
+
+      - name: Build artifact
+        run: npm run build
+
+  deploy:
+    name: Deploy to ${{ inputs.target_environment }}
+    needs: verify-before-deploy
+    runs-on: ubuntu-latest
+    # Configure GitHub Environment protection rules (required reviewers + main branch only)
+    # for `staging` and `production` before connecting hosting credentials.
+    environment: ${{ inputs.target_environment }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Deployment configuration notice
+        run: |
+          echo "Deployment target verified: ${{ inputs.target_environment }}"
+          echo "Connect your approved hosting provider deploy step using GitHub Environment secrets."
+          exit 1

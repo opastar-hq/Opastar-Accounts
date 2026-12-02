@@ -1,46 +1,67 @@
 # Opastar Account (`accounts.opastar.com`)
 
-The central identity and account management portal for **Opastar** (`opastar.com`). Every Opastar product—including **kespend** (`kespend.opastar.com`) and upcoming Opastar apps—uses this portal for registration, sign-in, verification, recovery, and account security management.
+The central identity and account management portal for **Opastar** (`opastar.com`). Opastar products—including **kespend** (`kespend.opastar.com`) and upcoming ecosystem services—are designed around this unified account experience.
+
+---
 
 ## Design System & Brand Alignment
 
-- **Tokens (`src/design/tokens.css`)**: Tailwind CSS v4 with `@custom-variant dark (&:where(.dark, .dark *));` and exact Light & **Midnight Ocean** (`#031726`) Dark tokens matching `opastar.com`.
-- **Theme Persistence**: Segmented `Light / Dark / Auto` switcher persisted under `localStorage` key `opastar-theme`, paired with a pre-paint inline script in `index.html` for zero theme flash.
-- **Logo Handling (`src/design/components/Logo.tsx`)**: Renders the Opastar `S+O` PNG untouched via `<img>` (`object-contain`) and applies the `#opastar-logo-dark` `<feColorMatrix>` SVG filter in dark mode to convert only the black `S` to `#F7FBFC` while preserving transparent alpha and the teal `O` ring.
-- **Content Isolation (`src/content/content.en.ts`)**: All visible UI strings live in a single typed dictionary.
+- **Tokens (`src/design/tokens.css`)**: Tailwind CSS v4 with `@custom-variant dark (&:where(.dark, .dark *));` and Light & **Midnight Ocean** (`#031726`) Dark tokens matching `opastar.com`.
+- **Theme Persistence**: Segmented `Light / Dark / Auto` switcher persisted solely under the non-sensitive `localStorage` key `opastar-theme`, paired with a pre-paint inline script in `index.html` to prevent theme flash.
+- **Logo Handling (`src/design/components/Logo.tsx`)**: Renders the Opastar `S+O` PNG via `<img>` and applies the `#opastar-logo-dark` SVG filter in dark mode while preserving transparent alpha and the teal `O` ring.
+- **Content & Legal Isolation**: UI copy lives in `src/content/content.en.ts` and policy documents live in `src/content/legalPolicies.ts`.
+
+---
 
 ## Routes
 
-### Public Auth Screens
-- `/signin` — Two-step email + password sign-in, passkey option, remember device, rate-limit countdown
-- `/register` — Account creation with live 10-character password strength meter & rule checklist
-- `/verify-email` — 6-digit `OtpInput`, link verification preview, 30s resend countdown
-- `/forgot-password` — Privacy-preserving password recovery request
+### Public Auth & Recovery Screens
+- `/signin` — Two-step email/username + password sign-in, passkey option, remember device
+- `/register` — 6-step account registration flow (Name, DOB & Gender, `@opastar.com` Username, Recovery Email, 12–128 character Password + Confirm Password, Terms & Privacy consent)
+- `/verify-email` — 6-digit `OtpInput` verification screen
+- `/forgot-password` — Password recovery request screen
+- `/recover-username` — Username recovery screen
 - `/reset-password` — New password form + expired/invalid link recovery (`?expired=1`)
-- `/mfa` — Two-step authenticator OTP & single-use backup code challenge
-- `/passkey` — WebAuthn passkey prompt with waiting & failure fallback states
-- `/signed-out` — Clean sign-out confirmation
-- `/authorize` — Third-party OAuth consent screen (with first-party `kespend` bypass note)
-- `/locked`, `/session-expired`, `/error`, `*` — Dedicated lockout countdown, timeout, error, and 404 pages
+- `/mfa` — Two-step authenticator OTP & backup code challenge
+- `/passkey` — WebAuthn passkey prompt
+- `/signed-out` — Sign-out confirmation
+- `/authorize` — OAuth consent screen
+- `/locked`, `/session-expired`, `/error`, `*` — Dedicated status, error, and 404 pages
 
-### Signed-In Account Area
-- `/account` — Overview, Security Checkup card, quick shortcuts, connected Opastar products
-- `/account/profile` — Avatar upload/preview, display name, email change (re-auth + OTP), phone verification
-- `/account/security` — Password change, Authenticator 2-step QR/manual setup & backup codes, Passkeys CRUD, security activity log
-- `/account/devices` — Active browser/device cards and remote sign-out controls
-- `/account/products` — `kespend` and ecosystem product status & disconnect controls
-- `/account/privacy` — JSON personal data archive export & 3-step account deletion with 30-day grace period
-- `/account/preferences` — Theme switcher & notification preferences
+### Legal & Policy Pages
+- `/terms` — Terms and Conditions (`Version 1.0 – Private Beta`)
+- `/privacy` — Privacy Policy (`Version 1.0 – Private Beta`)
+- `/acceptable-use` — Acceptable Use Policy (`Version 1.0 – Private Beta`)
 
-## Development
+### Account Portal Routes (Backend Pending)
+- `/account`, `/account/profile`, `/account/security`, `/account/devices`, `/account/products`, `/account/privacy`, `/account/preferences`
+
+> **Current Phase Note:** Backend databases, live authentication, and email delivery are not connected yet. Service boundaries in `src/services/` fail closed with `SERVICE_UNAVAILABLE`, and no fake/seeded user data or browser-persisted auth credentials exist.
+
+---
+
+## Local Development & Verification
 
 ```bash
 npm install
 npm run dev
 ```
 
-In development (`import.meta.env.DEV`), a collapsible **Preview** bar at the bottom-left allows jumping directly to any public auth state, error screen, or signed-in route, and toggling simulated network/rate-limit/lockout conditions.
+Before committing or opening a pull request, verify secrets hygiene, TypeScript types, and the production bundle:
 
-## Future Backend Integration
+```bash
+node .github/scripts/check-secrets.mjs
+npm run lint
+npm run build
+```
 
-Mock services in `src/services/` (`authService.ts`, `profileService.ts`, `securityService.ts`, `devicesService.ts`) mirror clean async boundaries ready to swap for Firebase Auth and Firestore without modifying UI components.
+---
+
+## Security & Organization Standards
+
+This repository follows the **`opastar-hq`** organization security baseline:
+
+- **Secrets & Env Protection:** Copy `.env.example` to `.env.local` for local-only variables (never commit `.env*` or private keys, and never prefix private secrets with `VITE_`).
+- **Vulnerability Reporting:** See [`SECURITY.md`](./SECURITY.md) for private reporting and coordinated disclosure.
+- **Contribution Workflow:** See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for branch, PR, and release rules.
+- **Organization Standard:** See [`docs/ORGANIZATION_SECURITY_STANDARD.md`](./docs/ORGANIZATION_SECURITY_STANDARD.md) for access control, branch protection, CI/CD, and off-platform backup procedures across `opastar-web`, `opastar-accounts`, `opastar-design-system`, and future services.
