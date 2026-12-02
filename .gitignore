@@ -1,65 +1,36 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Firebase Admin credentials
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
+
+# Private credentials
+credentials/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
 # Dependencies
 node_modules/
 
-# Build & test outputs
-build/
+# Build outputs
 dist/
+build/
 coverage/
-.vite/
 
-# Logs
+# Local development
+.DS_Store
+Thumbs.db
 *.log
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
-# Environment & local secrets (keep .env.example tracked)
-.env
-.env.*
-.env.local
-.env.*.local
-!.env.example
-
-# Keys, certificates & credential files
-*.pem
-*.key
-.p12
-*.p12
-.pfx
-*.pfx
-*.crt
-*.cer
-*.der
-*.jks
-*.keystore
-service-account.json
-*-service-account.json
-*service-account*.json
-firebase-adminsdk.json
-*firebase-adminsdk*.json
-credentials.json
-client_secret*.json
-oauth-credentials*.json
-*.secret
-*.secrets
-secrets/
-private/
-
-# Local databases, dumps & private backups
-*.db
-*.sqlite
-*.sqlite3
-*.sql
-*.bak
-*.dump
-backups/
-tmp/
-temp/
-
-# OS & editor files
-.DS_Store
-Thumbs.db
-desktop.ini
-.idea/
-*.swp
-*.swo
+# Local Firebase data
+.firebase/
