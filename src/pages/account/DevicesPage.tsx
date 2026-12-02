@@ -1,0 +1,161 @@
+import React, { useEffect, useState } from 'react';
+import { Laptop, Smartphone, Tablet } from 'lucide-react';
+import { AccountLayout } from '../../layouts/AccountLayout';
+import { Card } from '../../design/components/Card';
+import { Badge } from '../../design/components/Badge';
+import { Button } from '../../design/components/Button';
+import { Skeleton } from '../../design/components/Skeleton';
+import { useToast } from '../../design/components/Toast';
+import { contentEn } from '../../content/content.en';
+import { devicesService } from '../../services/devicesService';
+import { SessionDevice } from '../../services/types';
+
+const DEVICE_ICONS = {
+  laptop: Laptop,
+  phone: Smartphone,
+  tablet: Tablet,
+} as const;
+
+export function DevicesPage() {
+  const { showToast } = useToast();
+  const copy = contentEn.account.devices;
+
+  const [loading, setLoading] = useState(true);
+  const [devices, setDevices] = useState<SessionDevice[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [signingOutAll, setSigningOutAll] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    devicesService
+      .listDevices()
+      .then((list) => {
+        if (active) setDevices(list);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const otherDevicesCount = devices.filter((d) => !d.isCurrent).length;
+
+  const handleSignOutDevice = async (device: SessionDevice) => {
+    setBusyId(device.id);
+    try {
+      const updated = await devicesService.signOutDevice(device.id);
+      setDevices(updated);
+      showToast(`Signed out ${device.deviceName}.`, 'info');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSignOutOthers = async () => {
+    setSigningOutAll(true);
+    try {
+      const updated = await devicesService.signOutOtherDevices();
+      setDevices(updated);
+      showToast('Signed out of all other devices.', 'success');
+    } finally {
+      setSigningOutAll(false);
+    }
+  };
+
+  return (
+    <AccountLayout>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="type-h2 text-[28px] sm:text-[32px]">{copy.title}</h1>
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[15px] mt-1">
+              {copy.subtitle}
+            </p>
+          </div>
+          {otherDevicesCount > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={signingOutAll}
+              onClick={handleSignOutOthers}
+            >
+              {copy.signOutOtherButton}
+            </Button>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-28 w-full" rounded="lg" />
+            <Skeleton className="h-28 w-full" rounded="lg" />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {devices.map((device) => {
+              const Icon = DEVICE_ICONS[device.deviceKind];
+              return (
+                <Card key={device.id} variant="surface" padding="lg">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <span
+                        style={{
+                          backgroundColor: 'var(--color-accent-tint)',
+                          color: 'var(--color-link)',
+                        }}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px]"
+                      >
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-[17px] font-semibold">{device.deviceName}</h2>
+                          {device.isCurrent && (
+                            <Badge variant="accent">{copy.thisDeviceBadge}</Badge>
+                          )}
+                        </div>
+                        <p
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          className="text-[14px] mt-0.5"
+                        >
+                          {device.os} · {device.browser}
+                        </p>
+                        <p
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          className="text-[13px] mt-1 tabular-nums"
+                        >
+                          {device.location} · {device.lastActive}
+                        </p>
+                      </div>
+                    </div>
+
+                    {!device.isCurrent && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={busyId === device.id}
+                        onClick={() => handleSignOutDevice(device)}
+                      >
+                        {copy.signOutDevice}
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+
+            {otherDevicesCount === 0 && (
+              <Card variant="surface-2" padding="md">
+                <p className="text-[15px] font-semibold">{copy.emptyTitle}</p>
+                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] mt-0.5">
+                  {copy.emptyBody}
+                </p>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </AccountLayout>
+  );
+}

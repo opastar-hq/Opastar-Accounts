@@ -1,0 +1,6 @@
+{
+  "name": "Opastar Account",
+  "description": "Central account portal for Opastar. Sign in, register, verify, and manage your Opastar account across kespend and all Opastar products.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

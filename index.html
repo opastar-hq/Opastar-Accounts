@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Opastar Account — Thoughtfully engineered. Seamlessly connected.</title>
+    <meta
+      name="description"
+      content="Central account portal for Opastar. Sign in, register, verify, and manage your Opastar account across kespend and all Opastar products."
+    />
+    <meta property="og:title" content="Opastar Account" />
+    <meta
+      property="og:description"
+      content="Central account portal for Opastar. Sign in, register, verify, and manage your Opastar account across kespend and all Opastar products."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/Logo_OS_8b323fc7.png" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('opastar-theme');
+          var theme = stored === 'light' || stored === 'dark' || stored === 'auto' ? stored : 'auto';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = theme === 'dark' || (theme === 'auto' && prefersDark);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

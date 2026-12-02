@@ -1,0 +1,929 @@
+Opastar Accounts — Complete Registration Flow, Validation & Strict No-Fake-Data Policy
+
+Objective
+
+Continue working on the existing Opastar Accounts project.
+
+Complete the account registration flow by implementing all required registration screens, frontend validation rules, input restrictions, navigation, error states, and interactive UI behavior.
+
+This is currently a frontend design and development phase only.
+
+Do not connect, implement, or create any database, backend, Firebase, authentication provider, API, server, email service, or real account creation functionality.
+
+---
+
+1. STRICT DESIGN PRESERVATION — HIGHEST PRIORITY
+
+The existing Opastar design is approved. Preserve it exactly.
+
+Do not redesign, replace, simplify, reinterpret, or modify the existing design.
+
+Strictly preserve:
+
+- Existing Opastar branding and logo.
+- Existing typography and font styles.
+- Existing color palette and design tokens.
+- Existing dark, light, and system theme functionality.
+- Existing theme switcher.
+- Existing spacing and layout system.
+- Existing button designs.
+- Existing input field designs.
+- Existing border styles and border radius.
+- Existing icons and visual language.
+- Existing animations and transitions.
+- Existing mobile-first responsive behavior.
+- Existing accessibility and contrast standards.
+- Existing navigation and visual patterns.
+
+Do not create a new generic registration template.
+
+Do not make unrelated modifications to the application.
+
+Reuse existing components, styles, design tokens, and implementation wherever possible.
+
+The new registration screens must look and feel like natural extensions of the existing Opastar interface.
+
+The current Name screen must remain visually unchanged. Add only the necessary validation behavior.
+
+Only implement the missing registration screens, registration navigation, validation logic, and necessary UI states.
+
+---
+
+2. STRICT NO FAKE / DUMMY / MOCK DATA POLICY
+
+This is a non-negotiable requirement for the entire Opastar Accounts project.
+
+Never create, insert, display, use, simulate, or rely on any fake, dummy, mock, seeded, fabricated, sample, or placeholder account/user data.
+
+This applies to Login, Registration, Account Recovery, Account Management, authentication-related interfaces, and all related account screens.
+
+Absolutely Prohibited
+
+Never create or use:
+
+- Fake user accounts.
+- Dummy user profiles.
+- Sample registration data.
+- Mock login credentials.
+- Demo accounts.
+- Fake usernames.
+- Fake passwords.
+- Fake recovery email addresses.
+- Fake account identities.
+- Fabricated user names.
+- Fabricated dates of birth.
+- Fabricated gender information.
+- Fake username availability results.
+- Fake email availability results.
+- Fake email verification results.
+- Fake OTP codes or OTP verification.
+- Fake login success or failure responses.
+- Fake registration success responses.
+- Fake account-created screens.
+- Fake authenticated user sessions.
+- Fake account dashboards containing fabricated user information.
+- Seeded users or test accounts.
+- Automatically prefilled authentication or registration fields.
+- Mock API responses.
+- Simulated backend responses.
+- Fabricated account data used to make the application appear functional.
+- Hardcoded sample personal information.
+- Any invented account data in UI previews or development screens.
+
+Never populate authentication or registration fields with invented data, even temporarily.
+
+Do not use dummy data to demonstrate, test, or preview Login or Registration.
+
+Login Integrity
+
+If the existing Login interface is present:
+
+- Preserve its existing approved design.
+- Keep all login fields empty by default.
+- Never prefill email, username, or password.
+- Do not add demo credentials.
+- Do not create fake accounts.
+- Do not simulate a successful login.
+- Do not simulate authentication using fake users.
+- Do not display a fabricated authenticated state.
+- Do not create fake login sessions.
+- Do not claim a user is authenticated when authentication is not connected.
+- Do not modify the Login design unnecessarily.
+
+Registration Integrity
+
+- All registration fields must be empty by default.
+- Never prefill names, dates of birth, gender, usernames, recovery emails, or passwords.
+- Do not fabricate username availability.
+- Do not fabricate email availability.
+- Do not simulate recovery email verification.
+- Do not simulate OTP verification.
+- Do not create fake accounts.
+- Do not display a success message implying an account was actually created.
+- Do not persist registration information in any storage.
+
+Only Real Frontend Validation Is Allowed
+
+Validation must evaluate the actual information entered by the user.
+
+Allowed:
+
+- Required-field validation.
+- Name validation.
+- Date validation.
+- Age calculation.
+- Gender selection validation.
+- Username format validation.
+- Reserved username validation against the configured reserved list.
+- Recovery email format validation.
+- Password length validation.
+- Password strength evaluation based on actual user input.
+- Terms and Privacy consent validation.
+- Character restrictions.
+- Input length restrictions.
+- Inline error messages based on actual user input.
+
+Never invent an external validation result.
+
+If functionality requires a backend, database, email service, or authentication provider that is not connected, clearly communicate that the functionality is not currently available.
+
+Do not fake functionality to make the prototype appear complete.
+
+---
+
+3. REGISTRATION FLOW ORDER
+
+Implement the following registration screens in this exact order:
+
+Step 1 — Name
+
+- First Name — Required
+- Last Name — Optional
+
+Step 2 — Date of Birth & Gender
+
+- Date of Birth — Required
+- Gender — Required
+- Gender must appear directly beneath the Date of Birth field on the same screen.
+
+Step 3 — Username
+
+- Required
+- Minimum 3 characters
+- Maximum 48 characters
+- Reserved username protection
+
+Step 4 — Recovery Email
+
+- Required
+- Must be a valid email format
+- Must appear on a separate screen immediately after Username
+
+Step 5 — Password
+
+- Required
+- Secure password policy
+- Password strength feedback
+
+Step 6 — Terms & Privacy Agreement
+
+- Required consent
+- Final frontend registration action
+
+Maintain the existing visual design and navigation style throughout the flow.
+
+Users must be able to go back to previous steps without losing their current form values during the active registration session.
+
+Do not persist registration values after the application is closed or refreshed.
+
+---
+
+4. STEP 1 — NAME
+
+Preserve the existing Name screen design exactly.
+
+First Name
+
+Required.
+
+Validation rules:
+
+- Cannot be empty.
+- Whitespace-only input is invalid.
+- Trim leading and trailing whitespace.
+- Minimum length: 1 character after normalization.
+- Maximum length: 100 characters.
+- Support international names.
+- Support Bengali, Arabic, and other Unicode characters.
+- Do not unnecessarily restrict names to English letters.
+- Reject invalid control characters.
+- Avoid excessively restrictive name patterns.
+- Validate when the user attempts to continue.
+- Show clear inline validation messages.
+- Update or clear error states as the user corrects the input.
+
+Suggested errors:
+
+- "Enter your first name."
+- "First name is too long."
+
+Last Name
+
+Optional.
+
+Validation rules:
+
+- Can remain empty.
+- Trim leading and trailing whitespace.
+- Maximum length: 100 characters.
+- Support international and Unicode names.
+- Reject invalid control characters.
+- Do not block progression if empty.
+- If entered, validate it appropriately.
+
+Suggested error:
+
+- "Last name is too long."
+
+Navigation
+
+- Continue only when First Name is valid.
+- Preserve the existing Next button design.
+- Do not advance when validation fails.
+- Preserve the entered values when navigating backward.
+
+---
+
+5. STEP 2 — DATE OF BIRTH & GENDER
+
+Create a new screen immediately after the Name screen.
+
+Both Date of Birth and Gender must appear on the same screen.
+
+Date of Birth
+
+Required.
+
+Validation rules:
+
+- Date of Birth must be selected.
+- Must be a real calendar date.
+- Future dates are prohibited.
+- Invalid day, month, or year combinations must be rejected.
+- Correctly handle leap years.
+- Calculate age using the complete date, month, and year.
+- Do not calculate age using only the birth year.
+- Minimum age requirement: 13 years.
+- Anyone younger than 13 must not be permitted to continue registration.
+- Users who are exactly 13 years old or older may proceed, subject to the eligibility policy.
+- Invalid, incomplete, or impossible dates must be rejected.
+- Show clear inline error messages.
+- Do not advance if the date is invalid or the user is under 13.
+
+Suggested errors:
+
+- "Enter your date of birth."
+- "Enter a valid date of birth."
+- "Date of birth cannot be in the future."
+- "You must be at least 13 years old to create an Opastar Account."
+
+When the user is under 13, show an appropriate eligibility message and block progression to the next step.
+
+Gender
+
+Gender is required.
+
+Place the Gender field directly below Date of Birth on this same screen.
+
+Options:
+
+1. Male
+2. Female
+3. Rather not say
+4. Custom
+
+Validation rules:
+
+- Gender must be selected.
+- No gender option should be preselected.
+- The user must explicitly select an option.
+- If Custom is selected, reveal a custom gender text input.
+- Custom gender becomes required when Custom is selected.
+- Trim leading and trailing whitespace.
+- Maximum length: 50 characters.
+- Support Unicode and international text.
+- Reject empty or whitespace-only custom gender input.
+- Reject invalid control characters.
+- If the user changes from Custom to another option, appropriately clear the custom input and its validation state.
+
+Suggested errors:
+
+- "Select your gender."
+- "Enter your gender."
+
+Continue only when:
+
+- Date of Birth is valid.
+- User is at least 13 years old.
+- Gender is selected.
+- Custom gender is valid when applicable.
+
+Do not preselect any Gender option.
+
+---
+
+6. STEP 3 — USERNAME
+
+Create a separate Username screen after the Date of Birth & Gender screen.
+
+Username is required.
+
+Username Length
+
+- Minimum: 3 characters.
+- Maximum: 48 characters.
+- Enforce both limits.
+- Validate the normalized username length.
+
+Username Character Rules
+
+Use a consistent username policy.
+
+- Allow lowercase English letters: a-z.
+- Allow numbers: 0-9.
+- Allow underscore: _.
+- Allow period: . if supported by the existing username policy.
+- Do not allow spaces.
+- Do not allow unsupported special characters.
+- Do not allow usernames beginning or ending with a period or underscore.
+- Do not allow consecutive periods.
+- Normalize username input to lowercase for validation and comparison.
+- Username comparisons must be case-insensitive.
+- Trim surrounding whitespace before validation.
+- Do not silently convert invalid characters into a valid username.
+- Clearly explain invalid characters to the user.
+
+Reserved Username Protection
+
+Prevent the use of reserved, protected, administrative, security, official, brand, and impersonation-related usernames.
+
+At minimum, reserve these usernames:
+
+- opastar
+- admin
+- suport
+- supports
+- contact
+- official
+- officials
+- khairul
+- shilpy
+- khadija
+- siam
+- islam
+- muslim
+- hindu
+- cristhian
+- boddisht
+
+Also reserve common spelling variants and relevant variations, including:
+
+- support
+- christian
+- buddhist
+
+Reserve appropriate variations of these names when they use permitted separators, periods, underscores, or other supported formats and could be used for impersonation.
+
+Additional Reserved System and Security Names
+
+Reserve common administrative, system, service, and security usernames, including but not limited to:
+
+- root
+- administrator
+- system
+- security
+- staff
+- team
+- webmaster
+- developer
+- developers
+- help
+- helpdesk
+- billing
+- abuse
+- privacy
+- noreply
+- no-reply
+- mail
+- accounts
+- account
+- login
+- signin
+- signup
+- owner
+- moderator
+- moderators
+- verification
+- verify
+- service
+- services
+- api
+- postmaster
+- hostmaster
+
+Google and Apple Reserved Username Protection
+
+Protect known Google-related and Apple-related reserved names, official brand names, recognizable service names, system names, and common impersonation naming patterns.
+
+Use publicly known reserved/protected naming rules and an extensible reserved-name configuration.
+
+Do not claim to have access to Google's or Apple's complete internal reserved username lists.
+
+Do not attempt to invent or fabricate their complete internal lists.
+
+Create a centralized, maintainable reserved-username configuration so additional names can be added in the future without rewriting the validation logic.
+
+Reserved username protection should consider appropriate normalization and impersonation variations, while avoiding unnecessary rejection of legitimate unrelated usernames.
+
+Username Validation States
+
+Implement actual local validation states for:
+
+- Empty username.
+- Username shorter than 3 characters.
+- Username longer than 48 characters.
+- Invalid characters.
+- Spaces.
+- Invalid starting or ending characters.
+- Consecutive periods.
+- Reserved username.
+- Valid username format.
+
+Suggested error messages:
+
+- "Choose a username."
+- "Username must be at least 3 characters."
+- "Username must be 48 characters or fewer."
+- "Use only lowercase letters, numbers, underscores, and periods."
+- "Username cannot contain spaces."
+- "This username format is not allowed."
+- "This username is reserved. Choose another username."
+
+Username Availability — STRICT NO FAKE RESULTS
+
+Because no backend or database is connected:
+
+- Do not check username availability against a fake dataset.
+- Do not simulate a username availability API.
+- Do not randomly determine availability.
+- Do not display "Username available" as a confirmed result.
+- Do not display "Username taken" as a fabricated result.
+- Do not create fake availability indicators.
+- Do not pretend the username is reserved unless it actually matches the configured local reserved rules.
+
+Frontend can validate username format and reserved names only.
+
+If the UI communicates availability status, it must clearly state that real availability checking is not connected yet.
+
+Continue only when the entered username passes actual local validation.
+
+---
+
+7. STEP 4 — RECOVERY EMAIL
+
+Create a separate Recovery Email screen immediately after Username.
+
+Recovery Email is REQUIRED.
+
+Recovery Email Validation
+
+- Cannot be empty.
+- Must be a syntactically valid email address.
+- Must contain a valid local part and domain.
+- Must reject malformed email addresses.
+- Must reject spaces inside the email address.
+- Trim surrounding whitespace.
+- Normalize the email appropriately for frontend validation.
+- Maximum length: 254 characters.
+- Reject invalid email formatting.
+- Validate when the user attempts to continue.
+- Show inline errors.
+- Update the error state as the user corrects input.
+
+Examples of valid email formats:
+
+- user@gmail.com
+- khairul@example.com
+- name@outlook.com
+
+Examples of invalid email formats:
+
+- user@
+- @gmail.com
+- user@gmail
+- user name@gmail.com
+- user..name@gmail.com
+
+Suggested error messages:
+
+- "Enter your recovery email address."
+- "Enter a valid email address."
+
+Recovery Email — No Fake Verification
+
+Strictly do not:
+
+- Send verification emails.
+- Simulate verification emails.
+- Simulate OTP delivery.
+- Generate fake OTP codes.
+- Pretend an email is verified.
+- Check email existence using fabricated data.
+- Check email availability against a fake database.
+- Simulate email ownership verification.
+- Connect an email provider.
+- Persist the recovery email.
+
+Only local email format validation is allowed at this stage.
+
+Real recovery email verification will be implemented later when the actual backend and email infrastructure are available.
+
+---
+
+8. STEP 5 — PASSWORD
+
+Create or preserve the Password screen within the registration flow.
+
+Password Requirements
+
+- Password is required.
+- Minimum length: 12 characters.
+- Maximum length: 128 characters.
+- Support long passwords and passphrases.
+- Do not unnecessarily restrict valid password characters.
+- Do not automatically trim or silently modify password input.
+- Reject passwords that are entirely whitespace.
+- Prevent common weak passwords using local validation rules.
+- Include basic frontend password strength feedback.
+- Encourage unique and strong passwords.
+- Support password managers.
+- Support pasting passwords.
+- Provide a password visibility toggle.
+- Preserve existing Opastar field and button styles.
+
+Password Strength
+
+Provide visual feedback for:
+
+- Weak
+- Fair
+- Strong
+
+Strength feedback should evaluate the actual password entered by the user and may consider:
+
+- Password length.
+- Predictable sequences.
+- Repeated characters.
+- Common password patterns.
+- Basic character diversity.
+
+Do not rely exclusively on mandatory uppercase, lowercase, number, and symbol requirements.
+
+Suggested messages:
+
+- "Enter a password."
+- "Password must be at least 12 characters."
+- "Password must be 128 characters or fewer."
+- "Choose a stronger password."
+- "Your password is strong."
+
+Password Privacy
+
+- Never log password values.
+- Never expose passwords in URLs.
+- Never store passwords in persistent browser storage.
+- Never use fake password data.
+- Never prefill the password field.
+- Never send passwords anywhere during this frontend-only phase.
+
+---
+
+9. CONFIRM PASSWORD — IF ALREADY PRESENT
+
+If the existing design contains a Confirm Password field, preserve it.
+
+Do not unnecessarily add a new Confirm Password field if it would change the approved design.
+
+If present, validate:
+
+- Required field.
+- Exact match with the Password field.
+- Mismatch validation.
+- Revalidation when either field changes.
+- Prevent progression when passwords do not match.
+
+Suggested error:
+
+"Passwords do not match."
+
+---
+
+10. TERMS OF SERVICE & PRIVACY POLICY
+
+At the final registration stage:
+
+- Include Terms of Service and Privacy Policy acknowledgement.
+- Consent checkbox must be unchecked by default.
+- Consent is required before the final registration action.
+- Clearly communicate the consent requirement.
+- Do not require marketing consent.
+- If marketing consent is present, it must remain optional and unchecked by default.
+
+Suggested consent label:
+
+"I agree to the Terms of Service and Privacy Policy."
+
+Suggested error:
+
+"You must agree to the Terms of Service and Privacy Policy to continue."
+
+Preserve the existing Opastar visual design.
+
+---
+
+11. FINAL REGISTRATION ACTION — NO FAKE ACCOUNT CREATION
+
+The final Register/Create Account action must validate the actual form inputs and consent state.
+
+Because no backend or authentication service is connected:
+
+- Do not create an account.
+- Do not simulate account creation.
+- Do not display "Account created successfully."
+- Do not display a fake account-created confirmation.
+- Do not generate a fake user ID.
+- Do not generate a fake profile.
+- Do not generate a fake username confirmation.
+- Do not create an authenticated session.
+- Do not redirect to a fake authenticated dashboard.
+- Do not simulate email delivery.
+- Do not simulate verification.
+- Do not fabricate success.
+
+If the user completes the form and presses the final registration button, clearly communicate that account creation is currently unavailable because the registration service is not connected.
+
+Use an honest, clear message, for example:
+
+"Account creation is not available yet. Opastar Accounts is currently in development."
+
+Do not claim that registration was successful.
+
+The final action may demonstrate local validation only. It must not imply real account creation.
+
+---
+
+12. GLOBAL FORM VALIDATION
+
+Apply consistent frontend validation behavior throughout all registration steps.
+
+Input Handling
+
+- Trim leading and trailing whitespace where appropriate.
+- Do not trim or alter passwords.
+- Validate required fields.
+- Validate length restrictions.
+- Validate accepted characters.
+- Support international Unicode names and custom gender text.
+- Reject invalid control characters.
+- Avoid unnecessary restrictions on legitimate names.
+- Provide field-specific validation messages.
+- Do not fabricate validation results.
+
+Error UX
+
+- Display inline errors directly beneath the relevant field.
+- Reuse existing Opastar error styling if available.
+- Do not show generic errors when specific errors are available.
+- Validate when Next or Continue is pressed.
+- Update or clear errors as the user corrects input.
+- Avoid displaying errors before interaction unless the user attempts to continue.
+- Keep error messages short and clear.
+- Ensure accessible contrast in dark and light themes.
+- Maintain appropriate accessibility behavior.
+
+Navigation
+
+- Back navigation must work on every step.
+- Previously entered values must remain intact during the current active registration flow.
+- Next buttons must validate the current step.
+- Invalid inputs must block progression.
+- Prevent accidental multiple actions.
+- Do not use fake loading states that imply a real server request.
+- Do not lose form data when switching themes.
+- Do not reset form values when navigating backward.
+- Do not persist registration information beyond the active in-memory form state.
+
+---
+
+13. FRONTEND SECURITY PREPARATION — NO BACKEND IMPLEMENTATION
+
+Prepare the frontend architecture and UI for future security integration without implementing backend functionality.
+
+Future considerations include:
+
+- Server-side validation.
+- Database unique constraints.
+- Email verification.
+- Username availability checks.
+- Secure password hashing.
+- Rate limiting.
+- Cloudflare Turnstile.
+- Bot and abuse protection.
+- Duplicate registration prevention.
+- Secure session handling.
+- Age eligibility enforcement.
+- Reserved username protection.
+- Recovery email verification.
+
+Do not implement any backend features now.
+
+Do not falsely claim frontend validation provides server-side security.
+
+---
+
+14. STORAGE AND PERSISTENCE RESTRICTIONS
+
+Strictly prohibit persistent storage of registration or login data during this phase.
+
+Do not use:
+
+- localStorage.
+- sessionStorage.
+- Cookies for registration data.
+- IndexedDB.
+- Database storage.
+- Firebase storage.
+- Supabase storage.
+- Remote APIs.
+- Backend persistence.
+- Any persistent form-data mechanism.
+
+Use temporary in-memory form state only, strictly for navigation and frontend validation within the active interface.
+
+Do not persist:
+
+- First Name.
+- Last Name.
+- Date of Birth.
+- Gender.
+- Custom Gender.
+- Username.
+- Recovery Email.
+- Password.
+- Confirm Password.
+- Consent-related personal form data.
+
+Login and registration fields must remain empty when the interface is initially opened.
+
+Do not automatically prefill any form field.
+
+---
+
+15. TECHNICAL RESTRICTIONS
+
+This is strictly a frontend-only design and validation implementation.
+
+DO NOT:
+
+- Create or connect a database.
+- Connect Firebase.
+- Connect Supabase.
+- Create backend endpoints.
+- Create API requests.
+- Implement real authentication.
+- Implement real account creation.
+- Send emails.
+- Send OTP codes.
+- Implement recovery email verification.
+- Implement username availability checking.
+- Implement email availability checking.
+- Store registration data persistently.
+- Add fake user accounts.
+- Add demo credentials.
+- Add dummy or mock data.
+- Add sample personal information.
+- Add fake success responses.
+- Add fake authenticated states.
+- Create fake account dashboards.
+- Modify infrastructure.
+- Modify deployment settings.
+- Modify environment variables.
+- Modify secrets.
+- Make unrelated changes.
+
+Use in-memory frontend state only where required for the actual UI navigation and validation.
+
+---
+
+16. FINAL QUALITY REVIEW
+
+Before finishing, review the implementation and verify:
+
+Design
+
+- Existing approved design remains unchanged.
+- No unrelated UI changes were introduced.
+- Existing logo, typography, colors, spacing, buttons, inputs, and layout remain intact.
+- Dark theme works.
+- Light theme works.
+- System theme works.
+- Mobile responsive behavior remains intact.
+
+Registration Flow
+
+- Name screen.
+- Date of Birth and Gender screen.
+- Username screen.
+- Recovery Email screen.
+- Password screen.
+- Terms and Privacy screen.
+
+Validation
+
+- First Name required.
+- Last Name optional.
+- First and Last Name character and length validation.
+- Date of Birth required.
+- Date validity.
+- Future date restriction.
+- Correct age calculation.
+- Under-13 restriction.
+- Gender required.
+- All four Gender options.
+- Custom Gender required when selected.
+- Username minimum 3.
+- Username maximum 48.
+- Username format restrictions.
+- Reserved username restrictions.
+- Recovery Email required.
+- Recovery Email format validation.
+- Password minimum 12.
+- Password maximum 128.
+- Password strength feedback.
+- Confirm Password validation if the field already exists.
+- Terms and Privacy consent required.
+
+Integrity
+
+- No fake data.
+- No dummy data.
+- No mock data.
+- No seeded data.
+- No demo accounts.
+- No prefilled fields.
+- No fake availability results.
+- No fake authentication.
+- No fake registration success.
+- No fake email verification.
+- No fake OTP.
+- No fake account creation.
+- No persistent storage.
+- No database.
+- No Firebase.
+- No backend.
+- No API.
+- No authentication integration.
+
+Navigation
+
+- Back navigation works.
+- Next navigation works.
+- Validation blocks invalid progression.
+- Values remain intact during the active flow.
+- Theme changes do not reset the form.
+- No duplicate action behavior.
+- Final registration action clearly communicates that actual account creation is not connected.
+
+---
+
+FINAL INSTRUCTION
+
+Implement these changes directly within the existing Opastar Accounts project.
+
+Preserve the original approved design completely.
+
+Do not redesign the application.
+
+Do not create a new generic registration template.
+
+Do not make unrelated changes.
+
+Implement only the missing registration screens, frontend validation rules, form navigation, error states, and necessary interactions.
+
+No fake, dummy, mock, seeded, sample, fabricated, or placeholder user/account data under any circumstances.
+
+No database, backend, Firebase, API, authentication, email service, or persistent storage.
+
+The result must be a polished, consistent, accessible Opastar registration frontend with truthful functionality, real local validation, empty fields, and no fake account data.
+
+Real backend, database, authentication, account creation, email verification, and recovery email infrastructure will be implemented in a separate future phase.
