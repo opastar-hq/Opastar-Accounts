@@ -485,3 +485,24 @@ export function evaluateRegistrationPassword(password: string): PasswordEvaluati
     error: '',
   };
 }
+
+export interface PasswordValidation {
+  minLength: boolean;
+  hasLowerAndUpper: boolean;
+  hasNumberOrSymbol: boolean;
+  score: 0 | 1 | 2 | 3 | 4;
+}
+
+export function evaluatePasswordStrength(password: string): PasswordValidation {
+  const evaluated = evaluateRegistrationPassword(password);
+  const hasLowerAndUpper = /[a-z]/.test(password) && /[A-Z]/.test(password);
+  const hasNumberOrSymbol = /[\d!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/.test(password);
+
+  return {
+    minLength: evaluated.minLength,
+    hasLowerAndUpper,
+    hasNumberOrSymbol,
+    score: evaluated.score,
+  };
+}
+

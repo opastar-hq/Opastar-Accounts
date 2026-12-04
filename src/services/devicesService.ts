@@ -1,78 +1,71 @@
-import { mockDb } from './mockState';
+import { getActiveBackendProvider } from '../core/provider';
 import {
   AccountDeletionState,
   ConnectedProduct,
   DataExportState,
   NotificationPreferences,
-  ServiceError,
   SessionDevice,
 } from './types';
 
-const UNAVAILABLE_MESSAGE =
-  'Account services are not available yet. Opastar Accounts backend is not connected.';
-
 export const devicesService = {
-  async listDevices(): Promise<SessionDevice[]> {
-    return [];
+  listDevices(): Promise<SessionDevice[]> {
+    return getActiveBackendProvider().sessions.listDevices();
   },
 
-  async signOutDevice(_deviceId: string): Promise<SessionDevice[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  signOutDevice(deviceId: string): Promise<SessionDevice[]> {
+    return getActiveBackendProvider().sessions.signOutDevice(deviceId);
   },
 
-  async signOutOtherDevices(): Promise<SessionDevice[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  signOutOtherDevices(): Promise<SessionDevice[]> {
+    return getActiveBackendProvider().sessions.signOutOtherDevices();
   },
 
-  async listConnectedProducts(): Promise<ConnectedProduct[]> {
-    return [];
+  listConnectedProducts(): Promise<ConnectedProduct[]> {
+    return getActiveBackendProvider().preferences.listConnectedProducts();
   },
 
-  async disconnectProduct(_productId: string): Promise<ConnectedProduct[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  disconnectProduct(productId: string): Promise<ConnectedProduct[]> {
+    return getActiveBackendProvider().preferences.disconnectProduct(productId);
   },
 
-  async reconnectProduct(_productId: string): Promise<ConnectedProduct[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  reconnectProduct(productId: string): Promise<ConnectedProduct[]> {
+    return getActiveBackendProvider().preferences.reconnectProduct(productId);
   },
 
-  async getPrivacyState(): Promise<{
+  getPrivacyState(): Promise<{
     dataExport: DataExportState;
     deletion: AccountDeletionState;
   }> {
-    return {
-      dataExport: { ...mockDb.dataExport },
-      deletion: { ...mockDb.deletion },
-    };
+    return getActiveBackendProvider().preferences.getPrivacyState();
   },
 
-  async requestDataExport(): Promise<DataExportState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  requestDataExport(): Promise<DataExportState> {
+    return getActiveBackendProvider().preferences.requestDataExport();
   },
 
-  async markDataExportReady(): Promise<DataExportState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  markDataExportReady(): Promise<DataExportState> {
+    return getActiveBackendProvider().preferences.markDataExportReady();
   },
 
   generateExportPayload(): string {
-    return JSON.stringify({ available: false }, null, 2);
+    return getActiveBackendProvider().preferences.generateExportPayload();
   },
 
-  async scheduleAccountDeletion(): Promise<AccountDeletionState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  scheduleAccountDeletion(): Promise<AccountDeletionState> {
+    return getActiveBackendProvider().preferences.scheduleAccountDeletion();
   },
 
-  async cancelAccountDeletion(): Promise<AccountDeletionState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  cancelAccountDeletion(): Promise<AccountDeletionState> {
+    return getActiveBackendProvider().preferences.cancelAccountDeletion();
   },
 
-  async getPreferences(): Promise<NotificationPreferences> {
-    return { ...mockDb.preferences };
+  getPreferences(): Promise<NotificationPreferences> {
+    return getActiveBackendProvider().preferences.getPreferences();
   },
 
-  async updatePreferences(
-    _partial: Partial<Pick<NotificationPreferences, 'productUpdates'>>
+  updatePreferences(
+    partial: Partial<Pick<NotificationPreferences, 'productUpdates'>>
   ): Promise<NotificationPreferences> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+    return getActiveBackendProvider().preferences.updatePreferences(partial);
   },
 };

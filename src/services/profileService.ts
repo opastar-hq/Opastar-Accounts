@@ -1,39 +1,36 @@
-import { mockDb } from './mockState';
-import { ServiceError, UserProfile } from './types';
-
-const UNAVAILABLE_MESSAGE =
-  'Account management is not available yet. Opastar Accounts services are not connected.';
+import { getActiveBackendProvider } from '../core/provider';
+import { UserProfile } from './types';
 
 export const profileService = {
-  async getProfile(): Promise<UserProfile> {
-    return { ...mockDb.user };
+  getProfile(): Promise<UserProfile> {
+    return getActiveBackendProvider().users.getProfile();
   },
 
-  async updateDisplayName(_name: string): Promise<UserProfile> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  updateDisplayName(name: string): Promise<UserProfile> {
+    return getActiveBackendProvider().users.updateDisplayName(name);
   },
 
-  async updateAvatar(_avatarUrl: string | null): Promise<UserProfile> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  updateAvatar(avatarUrl: string | null): Promise<UserProfile> {
+    return getActiveBackendProvider().users.updateAvatar(avatarUrl);
   },
 
-  async requestEmailChange(_newEmail: string): Promise<{ pendingEmail: string }> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  requestEmailChange(newEmail: string): Promise<{ pendingEmail: string }> {
+    return getActiveBackendProvider().verification.requestEmailChange(newEmail);
   },
 
-  async confirmEmailChange(_code: string): Promise<UserProfile> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  confirmEmailChange(expectedNewEmail?: string): Promise<UserProfile> {
+    return getActiveBackendProvider().verification.confirmEmailChange(expectedNewEmail);
   },
 
-  async requestPhoneVerification(_phone: string): Promise<{ phone: string }> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  requestPhoneVerification(phone: string): Promise<{ phone: string }> {
+    return getActiveBackendProvider().verification.requestPhoneVerification(phone);
   },
 
-  async confirmPhoneVerification(_phone: string, _code: string): Promise<UserProfile> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  confirmPhoneVerification(phone: string, code: string): Promise<UserProfile> {
+    return getActiveBackendProvider().verification.confirmPhoneVerification(phone, code);
   },
 
-  async removePhone(): Promise<UserProfile> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  removePhone(): Promise<UserProfile> {
+    return getActiveBackendProvider().verification.removePhone();
   },
 };

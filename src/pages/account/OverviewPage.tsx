@@ -20,13 +20,13 @@ import { Button } from '../../design/components/Button';
 import { ListRow } from '../../design/components/ListRow';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
+import { useBackend } from '../../lib/useBackend';
 import { contentEn } from '../../content/content.en';
-import { securityService } from '../../services/securityService';
-import { devicesService } from '../../services/devicesService';
 import { ConnectedProduct, SecurityState, SessionDevice } from '../../services/types';
 
 export function OverviewPage() {
   const { user } = useAuth();
+  const backend = useBackend();
   const copy = contentEn.account.overview;
 
   const [loading, setLoading] = useState(true);
@@ -37,9 +37,9 @@ export function OverviewPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      securityService.getSecurityState(),
-      devicesService.listDevices(),
-      devicesService.listConnectedProducts(),
+      backend.security.getSecurityState(),
+      backend.sessions.listDevices(),
+      backend.preferences.listConnectedProducts(),
     ])
       .then(([sec, devs, prods]) => {
         if (!active) return;
@@ -53,7 +53,7 @@ export function OverviewPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const checkupItems = [
     {
@@ -220,7 +220,7 @@ export function OverviewPage() {
               {
                 to: '/account/security',
                 title: 'Passkeys & 2-step',
-                desc: `${security?.passkeys.length ?? 1} passkey · ${
+                desc: `${security?.passkeys.length ?? 0} passkey · ${
                   security?.mfaEnabled ? '2-step on' : '2-step off'
                 }`,
                 Icon: KeyRound,
@@ -228,7 +228,7 @@ export function OverviewPage() {
               {
                 to: '/account/devices',
                 title: 'Signed-in devices',
-                desc: `${devices.length || 3} active sessions`,
+                desc: `${devices.length} active sessions`,
                 Icon: Laptop,
               },
               {

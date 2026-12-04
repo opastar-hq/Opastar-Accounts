@@ -8,13 +8,19 @@ import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { useAuthDraft } from '../../context/AuthDraftContext';
+import { useAuth } from '../../context/AuthContext';
+import { useBackend } from '../../lib/useBackend';
+import { validateRecoveryEmail } from '../../services/registrationValidation';
+import { ServiceError } from '../../services/types';
 
 export function SignInPage() {
+  const backend = useBackend();
   const navigate = useNavigate();
   const location = useLocation();
   const copy = contentEn.auth.signIn;
   const { signInIdentifier: identifier, setSignInIdentifier: setIdentifier } = useAuthDraft();
 
+  const { setSignedInUser } = useAuth();
   const [step, setStep] = useState<1 | 2>(() => {
     const historyStep = (location.state as { opastarSignInStep?: 1 | 2 } | null)?.opastarSignInStep;
     return historyStep === 2 && identifier.trim().length >= 3 ? 2 : 1;
@@ -24,9 +30,13 @@ export function SignInPage() {
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [serviceNotice, setServiceNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
+
+  const isValidOpastarUsername = (value: string): boolean =>
+    value.length >= 3 && value.length <= 48 && /^[a-z0-9]+(\.[a-z0-9]+)*$/.test(value);
 
   const handleContinueEmail = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +53,38 @@ export function SignInPage() {
       return;
     }
 
-    setIdentifier(trimmed);
+    const lower = trimmed.toLowerCase();
+    const isUsernameOnly = !lower.includes('@');
+    const isOpastarAddress = lower.endsWith('@opastar.com');
+
+    if (isUsernameOnly || isOpastarAddress) {
+      const usernamePart = isOpastarAddress
+        ? lower.slice(0, -'@opastar.com'.length)
+        : lower;
+
+      if (!isValidOpastarUsername(usernamePart)) {
+        setEmailError(
+          isOpastarAddress
+            ? 'Enter a valid Opastar email address.'
+            : 'Enter a valid email or username.'
+        );
+        return;
+      }
+
+      const formattedOpastarEmail = `${usernamePart}@opastar.com`;
+      setIdentifier(formattedOpastarEmail);
+      setStep(2);
+      navigate(location.pathname, { state: { opastarSignInStep: 2 } });
+      return;
+    }
+
+    const emailCheck = validateRecoveryEmail(trimmed);
+    if (!emailCheck.valid) {
+      setEmailError('Enter a valid email address.');
+      return;
+    }
+
+    setIdentifier(emailCheck.normalized ?? trimmed);
     setStep(2);
     navigate(location.pathname, { state: { opastarSignInStep: 2 } });
   };
@@ -72,7 +113,7 @@ export function SignInPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setServiceNotice('');
     setPasswordError('');
@@ -82,10 +123,35 @@ export function SignInPage() {
       return;
     }
 
-    // No backend authentication service is connected yet — never fake login or session state
-    setServiceNotice(
-      'Sign-in is not available yet. Opastar Accounts authentication services are not connected.'
-    );
+    setSubmitting(true);
+    try {
+      const result = await backend.auth.signInWithPassword(identifier, password, rememberDevice);
+      if (result.requiresEmailVerification) {
+        navigate('/verify-email', { state: { email: identifier.trim().toLowerCase() } });
+        return;
+      }
+      if (result.user) {
+        setSignedInUser(result.user);
+        const returnTo = (location.state as { from?: string } | null)?.from || '/account';
+        navigate(returnTo, { replace: true });
+      }
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.code === 'ACCOUNT_LOCKED') {
+          navigate('/locked');
+          return;
+        }
+        if (err.code === 'INVALID_CREDENTIALS') {
+          setPasswordError(err.message);
+          return;
+        }
+        setServiceNotice(err.message);
+      } else {
+        setServiceNotice(copy.genericError);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const emailSwitcherChip =
@@ -238,7 +304,7 @@ export function SignInPage() {
                 {copy.createAccountLink}
               </Link>
 
-              <Button type="submit" variant="primary" size="md">
+              <Button type="submit" variant="primary" size="md" loading={submitting}>
                 {copy.signInButton}
               </Button>
             </div>

@@ -1,0 +1,200 @@
+import type { DatabaseService } from './databaseService.ts';
+
+export interface OAuthClientSeedDefinition {
+  clientId: string;
+  clientType: 'public' | 'confidential';
+  name: string;
+  domain: string;
+  href: string;
+  description: string;
+  isFirstParty: boolean;
+  requirePkce: boolean;
+  redirectUris: string[];
+  postLogoutRedirectUris: string[];
+  allowedScopes: string[];
+  status: 'active' | 'disabled' | 'coming_soon';
+}
+
+/**
+ * Exact HTTPS redirect URI validator: rejects wildcards, non-HTTPS URLs (outside explicit dev localhost),
+ * fragments, and malformed URIs.
+ */
+export function validateExactRedirectUris(uris: readonly string[], allowLocalhost = false): void {
+  if (uris.length === 0) {
+    throw new Error('At least one exact redirect URI must be registered.');
+  }
+
+  for (const raw of uris) {
+    if (raw.includes('*')) {
+      throw new Error(`Wildcard redirect URIs are forbidden: ${raw}`);
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error(`Malformed redirect URI: ${raw}`);
+    }
+    if (parsed.hash) {
+      throw new Error(`Redirect URI must not contain URL fragments: ${raw}`);
+    }
+    const isLocalHttp =
+      allowLocalhost &&
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    if (parsed.protocol !== 'https:' && !isLocalHttp) {
+      throw new Error(`Redirect URI must use HTTPS: ${raw}`);
+    }
+  }
+}
+
+export function buildDefaultOAuthClientSeeds(options?: {
+  includeLocalDevRedirects?: boolean;
+}): OAuthClientSeedDefinition[] {
+  const includeDev = Boolean(options?.includeLocalDevRedirects);
+
+  const seeds: OAuthClientSeedDefinition[] = [
+    {
+      clientId: 'accounts-portal',
+      clientType: 'public',
+      name: 'Opastar Accounts',
+      domain: 'accounts.opastar.com',
+      href: 'https://accounts.opastar.com',
+      description: 'Central Opastar identity and account security portal',
+      isFirstParty: true,
+      requirePkce: true,
+      redirectUris: includeDev
+        ? [
+            'https://accounts.opastar.com/auth/callback',
+            'http://localhost:3000/auth/callback',
+          ]
+        : ['https://accounts.opastar.com/auth/callback'],
+      postLogoutRedirectUris: ['https://accounts.opastar.com/signed-out'],
+      allowedScopes: ['openid', 'profile', 'email'],
+      status: 'active',
+    },
+    {
+      clientId: 'opastar-web',
+      clientType: 'confidential',
+      name: 'Opastar',
+      domain: 'opastar.com',
+      href: 'https://opastar.com',
+      description: 'Opastar ecosystem home and product portal (BFF confidential client)',
+      isFirstParty: true,
+      requirePkce: true,
+      redirectUris: ['https://opastar.com/auth/callback'],
+      postLogoutRedirectUris: ['https://opastar.com'],
+      allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
+      status: 'active',
+    },
+    {
+      clientId: 'kespend',
+      clientType: 'confidential',
+      name: 'kespend',
+      domain: 'kespend.opastar.com',
+      href: 'https://kespend.opastar.com',
+      description: 'Calm personal finance & expense clarity (BFF confidential client)',
+      isFirstParty: true,
+      requirePkce: true,
+      redirectUris: ['https://kespend.opastar.com/auth/callback'],
+      postLogoutRedirectUris: ['https://kespend.opastar.com'],
+      allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
+      status: 'active',
+    },
+    {
+      clientId: 'notes-app',
+      clientType: 'confidential',
+      name: 'Opastar Notes',
+      domain: 'notes.opastar.com',
+      href: 'https://opastar.com/products',
+      description: 'Quiet, fast workspace for personal writing',
+      isFirstParty: true,
+      requirePkce: true,
+      redirectUris: ['https://notes.opastar.com/auth/callback'],
+      postLogoutRedirectUris: ['https://notes.opastar.com'],
+      allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
+      status: 'coming_soon',
+    },
+  ];
+
+  for (const seed of seeds) {
+    validateExactRedirectUris(seed.redirectUris, includeDev);
+    if (seed.clientType === 'public' && !seed.requirePkce) {
+      throw new Error(`Public OAuth client ${seed.clientId} must enforce PKCE S256.`);
+    }
+  }
+
+  return seeds;
+}
+
+export interface ConfidentialClientSecretsMap {
+  'opastar-web'?: string;
+  kespend?: string;
+  'notes-app'?: string;
+}
+
+/**
+ * Idempotently seeds OAuth clients into `oauth_clients` without storing plaintext secrets.
+ * Confidential client secrets are hashed by the caller (`hashPasswordOrSecret`) before storage.
+ */
+export async function seedOAuthClients(params: {
+  databaseService: DatabaseService;
+  hashClientSecret: (rawSecret: string) => Promise<string>;
+  confidentialSecrets?: ConfidentialClientSecretsMap;
+  includeLocalDevRedirects?: boolean;
+}): Promise<{ upserted: string[] }> {
+  const prisma = params.databaseService.getClient();
+  const seeds = buildDefaultOAuthClientSeeds({
+    includeLocalDevRedirects: params.includeLocalDevRedirects,
+  });
+
+  const upserted: string[] = [];
+
+  for (const seed of seeds) {
+    let clientSecretHash: string | null = null;
+    if (seed.clientType === 'confidential') {
+      const rawSecret =
+        params.confidentialSecrets?.[seed.clientId as keyof ConfidentialClientSecretsMap]?.trim() ||
+        '';
+      if (rawSecret) {
+        clientSecretHash = await params.hashClientSecret(rawSecret);
+      }
+    }
+
+    await prisma.oAuthClient.upsert({
+      where: { clientId: seed.clientId },
+      create: {
+        clientId: seed.clientId,
+        clientType: seed.clientType,
+        clientSecretHash,
+        name: seed.name,
+        domain: seed.domain,
+        href: seed.href,
+        description: seed.description,
+        isFirstParty: seed.isFirstParty,
+        requirePkce: seed.requirePkce,
+        redirectUris: seed.redirectUris,
+        postLogoutRedirectUris: seed.postLogoutRedirectUris,
+        allowedScopes: seed.allowedScopes,
+        status: seed.status,
+      },
+      update: {
+        clientType: seed.clientType,
+        ...(clientSecretHash !== null ? { clientSecretHash } : {}),
+        name: seed.name,
+        domain: seed.domain,
+        href: seed.href,
+        description: seed.description,
+        isFirstParty: seed.isFirstParty,
+        requirePkce: seed.requirePkce,
+        redirectUris: seed.redirectUris,
+        postLogoutRedirectUris: seed.postLogoutRedirectUris,
+        allowedScopes: seed.allowedScopes,
+        status: seed.status,
+      },
+    });
+
+    upserted.push(seed.clientId);
+  }
+
+  return { upserted };
+}

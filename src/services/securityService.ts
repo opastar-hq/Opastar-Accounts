@@ -1,48 +1,40 @@
-import { mockDb } from './mockState';
-import { PasskeyItem, SecurityState, ServiceError } from './types';
-
-const UNAVAILABLE_MESSAGE =
-  'Security management is not available yet. Opastar Accounts services are not connected.';
+import { getActiveBackendProvider } from '../core/provider';
+import { PasskeyItem, SecurityState } from './types';
 
 export const securityService = {
-  async getSecurityState(): Promise<SecurityState> {
-    return {
-      ...mockDb.security,
-      backupCodes: [],
-      passkeys: [],
-      recentActivity: [],
-    };
+  getSecurityState(): Promise<SecurityState> {
+    return getActiveBackendProvider().security.getSecurityState();
   },
 
-  async changePassword(_newPassword?: string): Promise<SecurityState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  changePassword(newPassword?: string): Promise<SecurityState> {
+    return getActiveBackendProvider().security.changePassword(newPassword);
   },
 
-  async startMfaSetup(): Promise<{ secretKey: string; otpauthUri: string }> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  startMfaSetup(): Promise<{ secretKey: string; otpauthUri: string }> {
+    return getActiveBackendProvider().security.startMfaSetup();
   },
 
-  async confirmMfaSetup(_code: string): Promise<SecurityState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  confirmMfaSetup(code: string): Promise<SecurityState> {
+    return getActiveBackendProvider().security.confirmMfaSetup(code);
   },
 
-  async disableMfa(): Promise<SecurityState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  disableMfa(): Promise<SecurityState> {
+    return getActiveBackendProvider().security.disableMfa();
   },
 
-  async regenerateBackupCodes(): Promise<SecurityState> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  regenerateBackupCodes(): Promise<SecurityState> {
+    return getActiveBackendProvider().security.regenerateBackupCodes();
   },
 
-  async addPasskey(_name: string): Promise<PasskeyItem[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  addPasskey(name: string): Promise<PasskeyItem[]> {
+    return getActiveBackendProvider().security.addPasskey(name);
   },
 
-  async renamePasskey(_id: string, _name: string): Promise<PasskeyItem[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  renamePasskey(id: string, name: string): Promise<PasskeyItem[]> {
+    return getActiveBackendProvider().security.renamePasskey(id, name);
   },
 
-  async removePasskey(_id: string): Promise<PasskeyItem[]> {
-    throw new ServiceError('SERVICE_UNAVAILABLE', UNAVAILABLE_MESSAGE);
+  removePasskey(id: string): Promise<PasskeyItem[]> {
+    return getActiveBackendProvider().security.removePasskey(id);
   },
 };

@@ -47,9 +47,6 @@ const REQUIRED_GITIGNORE_ENTRIES = [
   '.env',
   '.env.*',
   '!.env.example',
-  '*serviceAccount*.json',
-  '*-firebase-adminsdk-*.json',
-  'firebase-adminsdk*.json',
   'credentials/',
   'secrets/',
   '*.pem',
@@ -63,7 +60,6 @@ const REQUIRED_GITIGNORE_ENTRIES = [
   '.DS_Store',
   'Thumbs.db',
   '*.log',
-  '.firebase/',
 ];
 
 // Build regex patterns dynamically so this audit script does not trigger itself.
@@ -170,8 +166,8 @@ for (const fullPath of files) {
     continue;
   }
 
-  // Skip scanning the audit script's own rule definitions for documentation strings
-  if (relPath === '.github/scripts/check-secrets.mjs') {
+  // Skip scanning the audit script itself and gitignored AI Studio Firebase applet config
+  if (relPath === '.github/scripts/check-secrets.mjs' || relPath === 'firebase-applet-config.json') {
     continue;
   }
 

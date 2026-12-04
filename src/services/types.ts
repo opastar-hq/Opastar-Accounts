@@ -1,6 +1,8 @@
 export interface UserProfile {
   id: string;
   name: string;
+  username?: string;
+  opastarEmail?: string;
   email: string;
   emailVerified: boolean;
   phone: string | null;
@@ -77,6 +79,24 @@ export interface AccountDeletionState {
   graceEndsAt: string | null;
 }
 
+export interface SignInResult {
+  requiresMfa: boolean;
+  requiresEmailVerification: boolean;
+  user?: UserProfile;
+}
+
+export interface RegisterAccountInput {
+  firstName: string;
+  lastName?: string;
+  birthDate: string;
+  gender: 'female' | 'male' | 'rather_not_say' | 'custom';
+  customGender?: string;
+  username: string;
+  recoveryEmail: string;
+  password: string;
+  locale?: 'en' | 'bn';
+}
+
 export type AuthErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'RATE_LIMITED'
@@ -98,3 +118,4 @@ export class ServiceError extends Error {
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+

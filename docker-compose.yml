@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: opastar-identity-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-opastar_identity}
+      POSTGRES_USER: ${POSTGRES_USER:-opastar_identity_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+    volumes:
+      - opastar_identity_pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  opastar-accounts:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: opastar-identity-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      APP_URL: ${APP_URL:-https://accounts.opastar.com}
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://accounts.opastar.com}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://accounts.opastar.com}
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-opastar_identity}
+      PGUSER: ${POSTGRES_USER:-opastar_identity_app}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      OTP_HASH_SECRET: ${OTP_HASH_SECRET:?Set OTP_HASH_SECRET in .env}
+      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?Set KEY_ENCRYPTION_KEY in .env}
+      KEY_ENCRYPTION_KEY_VERSION: ${KEY_ENCRYPTION_KEY_VERSION:-v1}
+      KEY_ENCRYPTION_KEYS_JSON: ${KEY_ENCRYPTION_KEYS_JSON:-}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-resend}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-Opastar Accounts <no-reply@accounts.opastar.com>}
+    command: >
+      sh -c "npx prisma migrate deploy && node server.ts"
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  opastar_identity_pgdata:

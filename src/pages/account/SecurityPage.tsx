@@ -25,12 +25,13 @@ import { ReauthModal } from '../../design/components/ReauthModal';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
-import { securityService } from '../../services/securityService';
-import { evaluatePasswordStrength } from '../../services/authService';
+import { useBackend } from '../../lib/useBackend';
 import { PasskeyItem, SecurityState } from '../../services/types';
+import { evaluatePasswordStrength } from '../../services/registrationValidation';
 
 export function SecurityPage() {
   const { showToast } = useToast();
+  const backend = useBackend();
   const copy = contentEn.account.security;
 
   const [loading, setLoading] = useState(true);
@@ -70,7 +71,7 @@ export function SecurityPage() {
 
   useEffect(() => {
     let active = true;
-    securityService
+    backend.security
       .getSecurityState()
       .then((res) => {
         if (active) setState(res);
@@ -81,7 +82,7 @@ export function SecurityPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const handlePasswordChangeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +97,7 @@ export function SecurityPage() {
     }
     setPasswordSaving(true);
     try {
-      const updated = await securityService.changePassword();
+      const updated = await backend.security.changePassword(newPassword);
       setState(updated);
       setPasswordModalOpen(false);
       setNewPassword('');
@@ -110,7 +111,7 @@ export function SecurityPage() {
   };
 
   const openMfaSetup = async () => {
-    const setup = await securityService.startMfaSetup();
+    const setup = await backend.security.startMfaSetup();
     setMfaSecret(setup.secretKey);
     setMfaCode('');
     setMfaError('');
@@ -122,7 +123,7 @@ export function SecurityPage() {
     setMfaError('');
     setMfaSaving(true);
     try {
-      const updated = await securityService.confirmMfaSetup(mfaCode);
+      const updated = await backend.security.confirmMfaSetup(mfaCode);
       setState(updated);
       setMfaModalOpen(false);
       setBackupModalOpen(true);
@@ -165,7 +166,7 @@ export function SecurityPage() {
     e.preventDefault();
     setPasskeySaving(true);
     try {
-      const updatedPasskeys = await securityService.addPasskey(passkeyNameInput);
+      const updatedPasskeys = await backend.security.addPasskey(passkeyNameInput);
       setState((prev) => (prev ? { ...prev, passkeys: updatedPasskeys } : prev));
       setAddPasskeyOpen(false);
       setPasskeyNameInput('');
@@ -180,7 +181,7 @@ export function SecurityPage() {
     if (!renamePasskeyTarget) return;
     setPasskeySaving(true);
     try {
-      const updatedPasskeys = await securityService.renamePasskey(
+      const updatedPasskeys = await backend.security.renamePasskey(
         renamePasskeyTarget.id,
         passkeyNameInput
       );
@@ -204,11 +205,11 @@ export function SecurityPage() {
       setPasswordError('');
       setPasswordModalOpen(true);
     } else if (action.type === 'remove-passkey') {
-      const updated = await securityService.removePasskey(action.passkey.id);
+      const updated = await backend.security.removePasskey(action.passkey.id);
       setState((prev) => (prev ? { ...prev, passkeys: updated } : prev));
       showToast(`Removed passkey "${action.passkey.name}".`, 'info');
     } else if (action.type === 'disable-mfa') {
-      const updated = await securityService.disableMfa();
+      const updated = await backend.security.disableMfa();
       setState(updated);
       showToast('Two-step verification turned off.', 'info');
     }
@@ -453,7 +454,7 @@ export function SecurityPage() {
         open={passwordModalOpen}
         onClose={() => setPasswordModalOpen(false)}
         title="Change password"
-        description="Choose a strong password at least 10 characters long."
+        description="Choose a strong password at least 12 characters long."
       >
         <form onSubmit={handlePasswordChangeSubmit} className="flex flex-col gap-4">
           {passwordError && <Alert variant="error">{passwordError}</Alert>}
@@ -577,7 +578,7 @@ export function SecurityPage() {
               variant="text"
               size="sm"
               onClick={async () => {
-                const updated = await securityService.regenerateBackupCodes();
+                const updated = await backend.security.regenerateBackupCodes();
                 setState(updated);
                 showToast('New backup codes generated.', 'success');
               }}

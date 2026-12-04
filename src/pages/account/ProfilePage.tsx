@@ -15,9 +15,11 @@ import { Skeleton } from '../../design/components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
-import { profileService } from '../../services/profileService';
+import { useBackend } from '../../lib/useBackend';
+import { ServiceError } from '../../services/types';
 
 export function ProfilePage() {
+  const backend = useBackend();
   const { user, setSignedInUser } = useAuth();
   const { showToast } = useToast();
   const copy = contentEn.account.profile;
@@ -34,9 +36,11 @@ export function ProfilePage() {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailStep, setEmailStep] = useState<'input' | 'verify'>('input');
   const [newEmail, setNewEmail] = useState('');
-  const [emailCode, setEmailCode] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [emailInfoNotice, setEmailInfoNotice] = useState('');
   const [emailSaving, setEmailSaving] = useState(false);
+  const [emailResending, setEmailResending] = useState(false);
+  const [emailCooldown, setEmailCooldown] = useState(0);
 
   // Phone verification modal
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
@@ -48,7 +52,7 @@ export function ProfilePage() {
 
   useEffect(() => {
     let active = true;
-    profileService
+    backend.users
       .getProfile()
       .then((profile) => {
         if (!active) return;
@@ -61,7 +65,15 @@ export function ProfilePage() {
     return () => {
       active = false;
     };
-  }, [setSignedInUser]);
+  }, [backend, setSignedInUser]);
+
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setEmailCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [emailCooldown]);
 
   const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -69,7 +81,7 @@ export function ProfilePage() {
     const reader = new FileReader();
     reader.onload = async () => {
       if (typeof reader.result === 'string') {
-        const updated = await profileService.updateAvatar(reader.result);
+        const updated = await backend.users.updateAvatar(reader.result);
         setSignedInUser(updated);
         showToast('Profile photo updated.', 'success');
       }
@@ -78,7 +90,7 @@ export function ProfilePage() {
   };
 
   const handleRemoveAvatar = async () => {
-    const updated = await profileService.updateAvatar(null);
+    const updated = await backend.users.updateAvatar(null);
     setSignedInUser(updated);
     showToast('Profile photo removed.', 'info');
   };
@@ -92,7 +104,7 @@ export function ProfilePage() {
     }
     setNameSaving(true);
     try {
-      const updated = await profileService.updateDisplayName(nameInput);
+      const updated = await backend.users.updateDisplayName(nameInput);
       setSignedInUser(updated);
       setNameModalOpen(false);
       showToast('Display name updated.', 'success');
@@ -106,35 +118,77 @@ export function ProfilePage() {
   const handleEmailRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setEmailError('');
+    setEmailInfoNotice('');
     if (!newEmail.trim() || !newEmail.includes('@')) {
       setEmailError('Enter a valid email address.');
       return;
     }
     setEmailSaving(true);
     try {
-      await profileService.requestEmailChange(newEmail);
+      const result = await backend.verification.requestEmailChange(newEmail);
+      setNewEmail(result.pendingEmail);
+      setEmailCooldown(30);
       setEmailStep('verify');
     } catch (err) {
-      setEmailError(err instanceof Error ? err.message : 'Unable to send verification code.');
+      if (err instanceof ServiceError && err.code === 'REAUTH_REQUIRED') {
+        setEmailModalOpen(false);
+        setReauthForEmailOpen(true);
+        return;
+      }
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        setEmailCooldown(err.retryAfterSeconds ?? 60);
+      }
+      setEmailError(err instanceof Error ? err.message : 'Unable to send verification link.');
     } finally {
       setEmailSaving(false);
+    }
+  };
+
+  const handleResendEmailVerification = async () => {
+    if (emailCooldown > 0 || emailResending || emailSaving) return;
+    setEmailError('');
+    setEmailInfoNotice('');
+    setEmailResending(true);
+    try {
+      const result = await backend.verification.requestEmailChange(newEmail);
+      setNewEmail(result.pendingEmail);
+      setEmailCooldown(30);
+      setEmailInfoNotice(
+        `A new verification link has been sent to ${result.pendingEmail}. Check your Spam or Junk folder if you do not see it.`
+      );
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'REAUTH_REQUIRED') {
+        setEmailModalOpen(false);
+        setReauthForEmailOpen(true);
+        return;
+      }
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        setEmailCooldown(err.retryAfterSeconds ?? 60);
+      }
+      setEmailError(err instanceof Error ? err.message : 'Unable to resend verification email.');
+    } finally {
+      setEmailResending(false);
     }
   };
 
   const handleEmailVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setEmailError('');
+    setEmailInfoNotice('');
     setEmailSaving(true);
     try {
-      const updated = await profileService.confirmEmailChange(emailCode);
+      const updated = await backend.verification.confirmEmailChange(newEmail);
       setSignedInUser(updated);
       setEmailModalOpen(false);
       setEmailStep('input');
       setNewEmail('');
-      setEmailCode('');
+      setEmailCooldown(0);
       showToast('Primary email updated and verified.', 'success');
     } catch (err) {
-      setEmailError(err instanceof Error ? err.message : 'Invalid verification code.');
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        setEmailCooldown(err.retryAfterSeconds ?? 60);
+      }
+      setEmailError(err instanceof Error ? err.message : 'Email verification is not complete yet.');
     } finally {
       setEmailSaving(false);
     }
@@ -145,7 +199,7 @@ export function ProfilePage() {
     setPhoneError('');
     setPhoneSaving(true);
     try {
-      await profileService.requestPhoneVerification(phoneInput);
+      await backend.verification.requestPhoneVerification(phoneInput);
       setPhoneStep('verify');
     } catch (err) {
       setPhoneError(err instanceof Error ? err.message : 'Enter a valid phone number.');
@@ -159,7 +213,7 @@ export function ProfilePage() {
     setPhoneError('');
     setPhoneSaving(true);
     try {
-      const updated = await profileService.confirmPhoneVerification(phoneInput, phoneCode);
+      const updated = await backend.verification.confirmPhoneVerification(phoneInput, phoneCode);
       setSignedInUser(updated);
       setPhoneModalOpen(false);
       setPhoneStep('input');
@@ -175,7 +229,7 @@ export function ProfilePage() {
   const handleRemovePhone = async () => {
     setPhoneSaving(true);
     try {
-      const updated = await profileService.removePhone();
+      const updated = await backend.verification.removePhone();
       setSignedInUser(updated);
       setPhoneModalOpen(false);
       setPhoneInput('');
@@ -352,21 +406,22 @@ export function ProfilePage() {
           setReauthForEmailOpen(false);
           setEmailStep('input');
           setNewEmail('');
-          setEmailCode('');
           setEmailError('');
+          setEmailInfoNotice('');
+          setEmailCooldown(0);
           setEmailModalOpen(true);
         }}
       />
 
-      {/* Email Change + Re-verification Modal */}
+      {/* Email Change + Link Verification Modal */}
       <Modal
         open={emailModalOpen}
         onClose={() => setEmailModalOpen(false)}
-        title={emailStep === 'input' ? 'Change primary email' : 'Verify your new email'}
+        title={emailStep === 'input' ? 'Change primary email' : 'Verification email sent'}
         description={
           emailStep === 'input'
-            ? 'We will send a 6-digit verification code to your new email address before applying the change.'
-            : `Enter the 6-digit code sent to ${newEmail}.`
+            ? 'We will send a verification link to your new email address before updating your account.'
+            : `Follow the link sent to ${newEmail.trim().toLowerCase()} to confirm your new address.`
         }
       >
         {emailStep === 'input' ? (
@@ -386,21 +441,76 @@ export function ProfilePage() {
                 Cancel
               </Button>
               <Button type="submit" variant="primary" loading={emailSaving}>
-                Send code
+                Send verification link
               </Button>
             </div>
           </form>
         ) : (
           <form onSubmit={handleEmailVerify} className="flex flex-col gap-4">
             {emailError && <Alert variant="error">{emailError}</Alert>}
-            <OtpInput label="Verification code" value={emailCode} onChange={setEmailCode} autoFocus />
-            <div className="flex justify-end gap-3 pt-2">
-              <Button variant="secondary" onClick={() => setEmailStep('input')}>
-                Back
-              </Button>
-              <Button type="submit" variant="primary" loading={emailSaving}>
-                Confirm email
-              </Button>
+            {emailInfoNotice && <Alert variant="info">{emailInfoNotice}</Alert>}
+
+            <div
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-card-border)',
+              }}
+              className="rounded-[14px] border p-4 text-[14px] leading-[1.55] flex flex-col gap-2"
+            >
+              <p className="font-semibold">Check your inbox</p>
+              <p style={{ color: 'var(--color-text-secondary)' }}>
+                Open the verification email sent to{' '}
+                <strong style={{ color: 'var(--color-text)' }} className="break-all">
+                  {newEmail.trim().toLowerCase()}
+                </strong>{' '}
+                and click the confirmation link inside, then click <strong>Confirm email</strong> below.
+              </p>
+              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px]">
+                If you do not see it within a couple of minutes, check your Spam or Junk folder.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                disabled={emailCooldown > 0 || emailResending || emailSaving}
+                onClick={handleResendEmailVerification}
+                style={{
+                  color:
+                    emailCooldown > 0 || emailResending
+                      ? 'var(--color-text-secondary)'
+                      : 'var(--color-link)',
+                }}
+                className="text-[14px] font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
+              >
+                {emailResending
+                  ? 'Sending verification email...'
+                  : emailCooldown > 0
+                    ? `Resend verification email in ${emailCooldown}s`
+                    : 'Resend verification email'}
+              </button>
+
+              <div className="flex items-center gap-3">
+                <Button
+                  variant="secondary"
+                  disabled={emailSaving || emailResending}
+                  onClick={() => {
+                    setEmailError('');
+                    setEmailInfoNotice('');
+                    setEmailStep('input');
+                  }}
+                >
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={emailResending}
+                  loading={emailSaving}
+                >
+                  Confirm email
+                </Button>
+              </div>
             </div>
           </form>
         )}

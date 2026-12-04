@@ -6,8 +6,10 @@ import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
+import { useBackend } from '../../lib/useBackend';
 
 export function ForgotPasswordPage() {
+  const backend = useBackend();
   const copy = contentEn.auth.forgotPassword;
   const location = useLocation();
   const navigate = useNavigate();
@@ -16,10 +18,13 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState(() => navState?.identifier?.trim() ?? '');
   const [emailError, setEmailError] = useState('');
   const [serviceNotice, setServiceNotice] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setServiceNotice('');
+    setSubmitted(false);
 
     const validation = validateRecoveryEmail(email);
     if (!validation.valid) {
@@ -30,15 +35,30 @@ export function ForgotPasswordPage() {
     }
     setEmailError('');
 
-    // No email delivery or backend service connected yet
-    setServiceNotice(
-      'Password reset emails are not available yet. Opastar Accounts email services are not connected.'
-    );
+    setSubmitting(true);
+    try {
+      await backend.verification.requestPasswordReset(email);
+      setSubmitted(true);
+    } catch (err) {
+      setServiceNotice(
+        err instanceof Error
+          ? err.message
+          : 'Password reset is not available right now.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <PublicAuthLayout title={copy.title} subtitle={copy.subtitle}>
       <div className="flex flex-col gap-5">
+        {submitted && (
+          <Alert variant="success" title="Reset link sent">
+            If an account exists for {email.trim().toLowerCase()}, a password reset link has been sent to that email address.
+          </Alert>
+        )}
+
         {serviceNotice && (
           <Alert variant="info" title="Password reset unavailable">
             {serviceNotice}
@@ -58,6 +78,7 @@ export function ForgotPasswordPage() {
               setEmail(e.target.value);
               if (emailError) setEmailError('');
               if (serviceNotice) setServiceNotice('');
+              if (submitted) setSubmitted(false);
             }}
             error={emailError}
             autoFocus
@@ -78,7 +99,7 @@ export function ForgotPasswordPage() {
               {copy.backToSignIn}
             </Link>
 
-            <Button type="submit" variant="primary" size="lg">
+            <Button type="submit" variant="primary" size="lg" loading={submitting}>
               {copy.submitButton}
             </Button>
           </div>

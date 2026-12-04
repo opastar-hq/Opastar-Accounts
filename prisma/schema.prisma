@@ -1,0 +1,536 @@
+generator client {
+  provider   = "prisma-client"
+  output     = "../server/generated/prisma"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GenderType {
+  female
+  male
+  rather_not_say
+  custom
+}
+
+enum AccountStatus {
+  active
+  locked
+  suspended
+  deleted
+}
+
+enum UsernameStatus {
+  active
+  reserved
+  released
+}
+
+enum EmailType {
+  recovery_primary
+  recovery_secondary
+  contact
+}
+
+enum DeviceKind {
+  laptop
+  phone
+  tablet
+}
+
+enum MfaMethodType {
+  totp
+  backup_codes
+  email_otp
+}
+
+enum VerificationTokenPurpose {
+  registration
+  email_add
+  email_change
+}
+
+enum RecoveryTokenPurpose {
+  password_reset
+  account_unlock
+}
+
+enum OtpPurpose {
+  email_verification
+  recovery
+  security_stepup
+}
+
+enum OAuthClientType {
+  public
+  confidential
+}
+
+enum OAuthClientStatus {
+  active
+  disabled
+  coming_soon
+}
+
+enum AppAccessStatus {
+  active
+  suspended
+  revoked
+}
+
+enum ConsentStatus {
+  active
+  revoked
+}
+
+enum SigningKeyStatus {
+  active
+  verify_only
+  retired
+}
+
+enum AuditOutcome {
+  Success
+  Blocked
+  Warning
+}
+
+enum LoginOutcome {
+  success
+  invalid_credentials
+  mfa_required
+  mfa_failed
+  locked
+  blocked
+}
+
+enum DataExportStatus {
+  idle
+  pending
+  ready
+}
+
+model User {
+  id                   String        @id @default(uuid()) @db.Uuid
+  opastarEmail         String        @unique @map("opastar_email") @db.VarChar(128)
+  firstName            String        @map("first_name") @db.VarChar(100)
+  lastName             String?       @map("last_name") @db.VarChar(100)
+  displayName          String        @map("display_name") @db.VarChar(160)
+  // Mandatory for all new registrations (enforced by server validator and PostgreSQL NOT NULL / INSERT trigger);
+  // typed nullable here so legacy rows with NULL values never fail unrelated reads or profile updates.
+  birthDate            DateTime?     @map("birth_date") @db.Date
+  gender               GenderType?
+  customGender         String?       @map("custom_gender") @db.VarChar(80)
+  avatarUrl            String?       @map("avatar_url") @db.VarChar(512)
+  phone                String?       @db.VarChar(32)
+  phoneVerifiedAt      DateTime?     @map("phone_verified_at") @db.Timestamptz(6)
+  locale               String        @default("en") @db.VarChar(10)
+  status               AccountStatus @default(active)
+  acceptedTermsVersion String        @map("accepted_terms_version") @db.VarChar(20)
+  acceptedTermsAt      DateTime      @default(now()) @map("accepted_terms_at") @db.Timestamptz(6)
+  deletionGraceEndsAt  DateTime?     @map("deletion_grace_ends_at") @db.Timestamptz(6)
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  usernameRecord     Username?
+  passwordCredential PasswordCredential?
+  emails             UserEmail[]
+  devices            Device[]
+  sessions           Session[]
+  mfaMethods         MfaMethod[]
+  passkeys           Passkey[]
+  verificationTokens VerificationToken[]
+  recoveryTokens     RecoveryToken[]
+  otpChallenges      OtpChallenge[]
+  appAccess          UserAppAccess[]
+  consents           UserConsent[]
+  authorizationCodes OAuthAuthorizationCode[]
+  refreshTokens      OAuthRefreshToken[]
+  securityAuditLogs  SecurityAuditLog[]
+  loginHistory       LoginHistory[]
+  securitySettings   UserSecuritySetting?
+
+  @@index([status])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Username {
+  username   String         @id @db.VarChar(48)
+  userId     String         @unique @map("user_id") @db.Uuid
+  status     UsernameStatus @default(active)
+  reservedAt DateTime       @default(now()) @map("reserved_at") @db.Timestamptz(6)
+  releasedAt DateTime?      @map("released_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("usernames")
+}
+
+model UserEmail {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  email      String    @unique @db.VarChar(254)
+  emailType  EmailType @default(recovery_primary) @map("email_type")
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isPrimary])
+  @@index([userId, emailType])
+  @@map("user_emails")
+}
+
+model PasswordCredential {
+  userId            String    @id @map("user_id") @db.Uuid
+  passwordHash      String    @map("password_hash") @db.Text
+  hashVersion       Int       @default(1) @map("hash_version")
+  failedAttempts    Int       @default(0) @map("failed_attempts")
+  lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(6)
+  mustRotate        Boolean   @default(false) @map("must_rotate")
+  passwordUpdatedAt DateTime  @default(now()) @map("password_updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_credentials")
+}
+
+model Device {
+  id                    String     @id @default(uuid()) @db.Uuid
+  userId                String     @map("user_id") @db.Uuid
+  deviceFingerprintHash String     @map("device_fingerprint_hash") @db.Char(64)
+  deviceName            String     @map("device_name") @db.VarChar(120)
+  deviceKind            DeviceKind @default(laptop) @map("device_kind")
+  os                    String     @db.VarChar(60)
+  browser               String     @db.VarChar(60)
+  isTrusted             Boolean    @default(false) @map("is_trusted")
+  trustedUntil          DateTime?  @map("trusted_until") @db.Timestamptz(6)
+  firstSeenAt           DateTime   @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt            DateTime   @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt             DateTime?  @map("revoked_at") @db.Timestamptz(6)
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions     Session[]
+  loginHistory LoginHistory[]
+
+  @@unique([userId, deviceFingerprintHash])
+  @@index([userId, revokedAt])
+  @@map("devices")
+}
+
+model Session {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  deviceId     String    @map("device_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.Char(64)
+  ipAddress    String?   @map("ip_address") @db.VarChar(64)
+  userAgent    String?   @map("user_agent") @db.VarChar(512)
+  authMethods  String[]  @default(["pwd"]) @map("auth_methods")
+  lastReauthAt DateTime  @default(now()) @map("last_reauth_at") @db.Timestamptz(6)
+  lastActiveAt DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user               User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device             Device                   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  authorizationCodes OAuthAuthorizationCode[]
+  refreshTokens      OAuthRefreshToken[]
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([deviceId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model MfaMethod {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  methodType       MfaMethodType @map("method_type")
+  label            String        @db.VarChar(80)
+  secretEncrypted  String?       @map("secret_encrypted") @db.Text
+  backupCodeHashes String[]      @default([]) @map("backup_code_hashes")
+  isEnabled        Boolean       @default(false) @map("is_enabled")
+  verifiedAt       DateTime?     @map("verified_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime?     @map("last_used_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, methodType])
+  @@index([userId, isEnabled])
+  @@map("mfa_methods")
+}
+
+model Passkey {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  credentialId  String    @unique @map("credential_id") @db.Text
+  publicKeyCbor Bytes     @map("public_key_cbor")
+  signCount     BigInt    @default(0) @map("sign_count")
+  aaguid        String?   @db.Uuid
+  transports    String[]  @default([])
+  deviceType    String    @map("device_type") @db.VarChar(24)
+  backedUp      Boolean   @default(false) @map("backed_up")
+  friendlyName  String    @map("friendly_name") @db.VarChar(80)
+  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("passkeys")
+}
+
+model VerificationToken {
+  id          String                   @id @default(uuid()) @db.Uuid
+  userId      String                   @map("user_id") @db.Uuid
+  targetEmail String                   @map("target_email") @db.VarChar(254)
+  purpose     VerificationTokenPurpose @default(registration)
+  tokenHash   String                   @unique @map("token_hash") @db.Char(64)
+  expiresAt   DateTime                 @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime?                @map("consumed_at") @db.Timestamptz(6)
+  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@map("verification_tokens")
+}
+
+model RecoveryToken {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @map("user_id") @db.Uuid
+  purpose     RecoveryTokenPurpose @default(password_reset)
+  tokenHash   String               @unique @map("token_hash") @db.Char(64)
+  requestedIp String?              @map("requested_ip") @db.VarChar(64)
+  expiresAt   DateTime             @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime?            @map("consumed_at") @db.Timestamptz(6)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@map("recovery_tokens")
+}
+
+model OtpChallenge {
+  id                String     @id @default(uuid()) @db.Uuid
+  userId            String?    @map("user_id") @db.Uuid
+  purpose           OtpPurpose
+  targetEmail       String     @map("target_email") @db.VarChar(254)
+  codeDigestHex     String     @map("code_digest_hex") @db.Char(64)
+  attemptsRemaining Int        @default(5) @map("attempts_remaining")
+  resendAvailableAt DateTime   @map("resend_available_at") @db.Timestamptz(6)
+  expiresAt         DateTime   @map("expires_at") @db.Timestamptz(6)
+  consumedAt        DateTime?  @map("consumed_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@index([targetEmail, purpose, expiresAt])
+  @@map("otp_challenges")
+}
+
+model RateLimitBucket {
+  bucketKey   String   @id @map("bucket_key") @db.VarChar(320)
+  timestamps  BigInt[] @default([])
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("rate_limit_buckets")
+}
+
+model OAuthClient {
+  id                     String            @id @default(uuid()) @db.Uuid
+  clientId               String            @unique @map("client_id") @db.VarChar(64)
+  clientType             OAuthClientType   @map("client_type")
+  clientSecretHash       String?           @map("client_secret_hash") @db.Text
+  name                   String            @db.VarChar(120)
+  domain                 String            @db.VarChar(120)
+  href                   String            @db.VarChar(256)
+  description            String            @db.VarChar(256)
+  isFirstParty           Boolean           @default(false) @map("is_first_party")
+  requirePkce            Boolean           @default(true) @map("require_pkce")
+  redirectUris           String[]          @map("redirect_uris")
+  postLogoutRedirectUris String[]          @default([]) @map("post_logout_redirect_uris")
+  allowedScopes          String[]          @map("allowed_scopes")
+  status                 OAuthClientStatus @default(active)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userAccess         UserAppAccess[]
+  userConsents       UserConsent[]
+  authorizationCodes OAuthAuthorizationCode[]
+  refreshTokens      OAuthRefreshToken[]
+  loginHistory       LoginHistory[]
+
+  @@index([status])
+  @@map("oauth_clients")
+}
+
+model UserAppAccess {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  clientId        String          @map("client_id") @db.Uuid
+  accessStatus    AppAccessStatus @default(active) @map("access_status")
+  suspendedReason String?         @map("suspended_reason") @db.VarChar(255)
+  provisionedAt   DateTime        @default(now()) @map("provisioned_at") @db.Timestamptz(6)
+  lastAccessedAt  DateTime?       @map("last_accessed_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId])
+  @@index([userId, accessStatus])
+  @@map("user_app_access")
+}
+
+model UserConsent {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  clientId      String        @map("client_id") @db.Uuid
+  grantedScopes String[]      @default([]) @map("granted_scopes")
+  status        ConsentStatus @default(active)
+  grantedAt     DateTime      @default(now()) @map("granted_at") @db.Timestamptz(6)
+  lastUsedAt    DateTime?     @map("last_used_at") @db.Timestamptz(6)
+  revokedAt     DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId])
+  @@index([userId, status])
+  @@map("user_consents")
+}
+
+model OAuthAuthorizationCode {
+  id                  String    @id @default(uuid()) @db.Uuid
+  codeHash            String    @unique @map("code_hash") @db.Char(64)
+  clientId            String    @map("client_id") @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  sessionId           String    @map("session_id") @db.Uuid
+  redirectUri         String    @map("redirect_uri") @db.VarChar(512)
+  scopes              String[]
+  codeChallenge       String    @map("code_challenge") @db.VarChar(128)
+  codeChallengeMethod String    @default("S256") @map("code_challenge_method") @db.VarChar(10)
+  nonce               String?   @db.VarChar(256)
+  state               String    @db.VarChar(256)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt          DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client  OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_authorization_codes")
+}
+
+model OAuthRefreshToken {
+  id            String    @id @default(uuid()) @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  familyId      String    @map("family_id") @db.Uuid
+  parentTokenId String?   @map("parent_token_id") @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  sessionId     String    @map("session_id") @db.Uuid
+  scopes        String[]
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason") @db.VarChar(64)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client  OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId, clientId, revokedAt])
+  @@index([expiresAt])
+  @@map("oauth_refresh_tokens")
+}
+
+model OidcSigningKey {
+  kid                 String           @id @db.VarChar(64)
+  algorithm           String           @db.VarChar(16)
+  publicJwk           Json             @map("public_jwk")
+  privateKeyEncrypted String           @map("private_key_encrypted") @db.Text
+  status              SigningKeyStatus @default(active)
+  activatedAt         DateTime         @default(now()) @map("activated_at") @db.Timestamptz(6)
+  expiresAt           DateTime         @map("expires_at") @db.Timestamptz(6)
+
+  @@index([status, activatedAt])
+  @@map("oidc_signing_keys")
+}
+
+model SecurityAuditLog {
+  id            String       @id @default(uuid()) @db.Uuid
+  userId        String?      @map("user_id") @db.Uuid
+  actorType     String       @default("user") @map("actor_type") @db.VarChar(24)
+  eventType     String       @map("event_type") @db.VarChar(80)
+  outcome       AuditOutcome @default(Success)
+  clientId      String?      @map("client_id") @db.Uuid
+  ipAddress     String?      @map("ip_address") @db.VarChar(64)
+  userAgent     String?      @map("user_agent") @db.VarChar(512)
+  deviceSummary String?      @map("device_summary") @db.VarChar(160)
+  metadata      Json?
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([eventType, createdAt(sort: Desc)])
+  @@map("security_audit_logs")
+}
+
+model LoginHistory {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String?      @map("user_id") @db.Uuid
+  deviceId       String?      @map("device_id") @db.Uuid
+  clientId       String?      @map("client_id") @db.Uuid
+  identifierType String       @map("identifier_type") @db.VarChar(32)
+  authMethod     String       @map("auth_method") @db.VarChar(32)
+  outcome        LoginOutcome
+  failureReason  String?      @map("failure_reason") @db.VarChar(64)
+  ipAddress      String?      @map("ip_address") @db.VarChar(64)
+  countryCode    String?      @map("country_code") @db.Char(2)
+  userAgent      String?      @map("user_agent") @db.VarChar(512)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user   User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  device Device?      @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  client OAuthClient? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([ipAddress, createdAt(sort: Desc)])
+  @@map("login_history")
+}
+
+model UserSecuritySetting {
+  userId                String           @id @map("user_id") @db.Uuid
+  securityAlerts        Boolean          @default(true) @map("security_alerts")
+  productUpdates        Boolean          @default(false) @map("product_updates")
+  dataExportStatus      DataExportStatus @default(idle) @map("data_export_status")
+  dataExportRequestedAt DateTime?        @map("data_export_requested_at") @db.Timestamptz(6)
+  dataExportFileLabel   String?          @map("data_export_file_label") @db.VarChar(64)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_security_settings")
+}

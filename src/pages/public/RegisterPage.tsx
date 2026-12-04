@@ -6,6 +6,8 @@ import { PasswordInput } from '../../design/components/PasswordInput';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
+import { useBackend } from '../../lib/useBackend';
+import { ServiceError } from '../../services/types';
 import {
   evaluateRegistrationPassword,
   GENDER_OPTIONS,
@@ -20,14 +22,22 @@ import {
 
 type RegistrationStep = 1 | 2 | 3 | 4 | 5 | 6;
 
+const GENDER_STORAGE_MAP: Record<string, 'female' | 'male' | 'rather_not_say' | 'custom'> = {
+  Female: 'female',
+  Male: 'male',
+  'Rather not say': 'rather_not_say',
+  Custom: 'custom',
+};
+
 export function RegisterPage() {
+  const backend = useBackend();
   const copy = contentEn.auth.register;
   const location = useLocation();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<RegistrationStep>(1);
 
-  // In-memory active session form state only — all empty by default, never persisted
+  // In-memory active session form state only — all empty by default, never defaulted or persisted
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [birthMonth, setBirthMonth] = useState('');
@@ -53,8 +63,9 @@ export function RegisterPage() {
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [termsError, setTermsError] = useState('');
   const [serviceNotice, setServiceNotice] = useState('');
+  const [checkingUsername, setCheckingUsername] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Track which steps have attempted submission so errors clear/update as user edits
   const [attemptedSteps, setAttemptedSteps] = useState<Record<RegistrationStep, boolean>>({
     1: false,
     2: false,
@@ -100,7 +111,7 @@ export function RegisterPage() {
     advanceToStep(2);
   };
 
-  // Step 2 — Date of Birth & Gender
+  // Step 2 — Date of Birth & Gender (both strictly required; no default gender)
   const revalidateDob = (m: string, d: string, y: string) => {
     if (attemptedSteps[2] || dobError) {
       setDobError(validateDateOfBirth(m, d, y).error);
@@ -173,7 +184,7 @@ export function RegisterPage() {
     }
   };
 
-  const handleNextStep3 = (e: React.FormEvent) => {
+  const handleNextStep3 = async (e: React.FormEvent) => {
     e.preventDefault();
     markAttempted(3);
     const res = validateUsername(username);
@@ -181,8 +192,28 @@ export function RegisterPage() {
     if (!res.valid) {
       return;
     }
-    setUsername(res.normalized ?? username.trim().toLowerCase());
-    advanceToStep(4);
+
+    const normalized = res.normalized ?? username.trim().toLowerCase();
+    setCheckingUsername(true);
+    setServiceNotice('');
+    try {
+      const availability = await backend.auth.checkUsernameAvailability(normalized);
+      if (!availability.available) {
+        setUsernameError('That username is taken. Try another.');
+        return;
+      }
+      setUsername(normalized);
+      advanceToStep(4);
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
+        setServiceNotice(err.message);
+        return;
+      }
+      setUsername(normalized);
+      advanceToStep(4);
+    } finally {
+      setCheckingUsername(false);
+    }
   };
 
   // Step 4 — Recovery Email
@@ -250,7 +281,7 @@ export function RegisterPage() {
     advanceToStep(6);
   };
 
-  // Step 6 — Terms & Privacy Agreement (frontend validation only; no fake account creation)
+  // Step 6 — Terms & Privacy Agreement
   const handleTermsChange = (checked: boolean) => {
     setAcceptedTerms(checked);
     setServiceNotice('');
@@ -259,7 +290,7 @@ export function RegisterPage() {
     }
   };
 
-  const handleFinalSubmit = (e: React.FormEvent) => {
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     markAttempted(6);
     setServiceNotice('');
@@ -270,11 +301,11 @@ export function RegisterPage() {
     }
     setTermsError('');
 
-    // Re-validate all active steps before final action
     const fnOk = validateFirstName(firstName).valid;
     const lnOk = validateLastName(lastName).valid;
-    const dobOk = validateDateOfBirth(birthMonth, birthDay, birthYear).valid;
-    const genderOk = validateGender(gender, customGender).valid;
+    const dobResult = validateDateOfBirth(birthMonth, birthDay, birthYear);
+    const genderResult = validateGender(gender, customGender);
+    const mappedGender = GENDER_STORAGE_MAP[gender];
     const userOk = validateUsername(username).valid;
     const emailOk = validateRecoveryEmail(recoveryEmail).valid;
     const pwOk =
@@ -286,7 +317,10 @@ export function RegisterPage() {
       setStep(1);
       return;
     }
-    if (!dobOk || !genderOk) {
+    if (!dobResult.valid || !dobResult.normalized || !genderResult.valid || !mappedGender) {
+      setDobError(dobResult.error);
+      setGenderError(genderResult.genderError);
+      setCustomGenderError(genderResult.customGenderError);
       setStep(2);
       return;
     }
@@ -303,8 +337,33 @@ export function RegisterPage() {
       return;
     }
 
-    // No backend/database/auth service is connected yet — communicate truthfully
-    setServiceNotice(copy.unavailableNotice);
+    setSubmitting(true);
+    try {
+      const result = await backend.auth.registerAccount({
+        firstName: firstName.trim(),
+        lastName: lastName.trim() || undefined,
+        birthDate: dobResult.normalized,
+        gender: mappedGender,
+        customGender: mappedGender === 'custom' ? customGender.trim() : undefined,
+        username: username.trim().toLowerCase(),
+        recoveryEmail: recoveryEmail.trim().toLowerCase(),
+        password,
+        locale: 'en',
+      });
+      navigate('/verify-email', {
+        state: { email: result.email, opastarEmail: result.opastarEmail },
+      });
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
+        setServiceNotice(err.message);
+      } else {
+        setServiceNotice(
+          err instanceof Error ? err.message : 'Unable to create account right now.'
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const advanceToStep = (nextStep: RegistrationStep) => {
@@ -631,11 +690,17 @@ export function RegisterPage() {
               autoFocus
             />
 
+            {serviceNotice && (
+              <Alert variant="info" title="Account service unavailable">
+                {serviceNotice}
+              </Alert>
+            )}
+
             <div className="flex items-center justify-between gap-3 pt-4">
               <Button type="button" variant="secondary" size="md" onClick={() => goBackTo(2)}>
                 Back
               </Button>
-              <Button type="submit" variant="primary" size="md">
+              <Button type="submit" variant="primary" size="md" loading={checkingUsername}>
                 Next
               </Button>
             </div>
@@ -658,7 +723,7 @@ export function RegisterPage() {
             />
 
             <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px] leading-[1.45]">
-              You’ll use this address to help recover your account and receive important security notices. Email verification will be added when backend services are connected.
+              You’ll use this private address to verify your account, reset your password, and receive security alerts. It is never shared automatically with Opastar products.
             </p>
 
             <div className="flex items-center justify-between gap-3 pt-4">
@@ -806,16 +871,22 @@ export function RegisterPage() {
             </div>
 
             {serviceNotice && (
-              <Alert variant="info" title="Registration service unavailable">
+              <Alert variant="info" title="Unable to create account">
                 {serviceNotice}
               </Alert>
             )}
 
             <div className="flex items-center justify-between gap-3 pt-2">
-              <Button type="button" variant="secondary" size="md" onClick={() => goBackTo(5)}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={submitting}
+                onClick={() => goBackTo(5)}
+              >
                 Back
               </Button>
-              <Button type="submit" variant="primary" size="md">
+              <Button type="submit" variant="primary" size="md" loading={submitting}>
                 {copy.submitButton}
               </Button>
             </div>

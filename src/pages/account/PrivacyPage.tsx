@@ -11,11 +11,11 @@ import { Alert } from '../../design/components/Alert';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
-import { devicesService } from '../../services/devicesService';
-import { authService } from '../../services/authService';
+import { useBackend } from '../../lib/useBackend';
 import { AccountDeletionState, DataExportState } from '../../services/types';
 
 export function PrivacyPage() {
+  const backend = useBackend();
   const { showToast } = useToast();
   const copy = contentEn.account.privacy;
 
@@ -41,7 +41,7 @@ export function PrivacyPage() {
 
   useEffect(() => {
     let active = true;
-    devicesService
+    backend.preferences
       .getPrivacyState()
       .then((res) => {
         if (!active) return;
@@ -54,16 +54,16 @@ export function PrivacyPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const handleRequestExport = async () => {
     setExportLoading(true);
     try {
-      const pending = await devicesService.requestDataExport();
+      const pending = await backend.preferences.requestDataExport();
       setDataExport(pending);
       showToast('Preparing your personal data archive…', 'info');
       window.setTimeout(async () => {
-        const ready = await devicesService.markDataExportReady();
+        const ready = await backend.preferences.markDataExportReady();
         setDataExport(ready);
         showToast('Your Opastar data archive is ready to download.', 'success');
       }, 1500);
@@ -73,7 +73,7 @@ export function PrivacyPage() {
   };
 
   const handleDownloadArchive = () => {
-    const payload = devicesService.generateExportPayload();
+    const payload = backend.preferences.generateExportPayload();
     const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -101,7 +101,7 @@ export function PrivacyPage() {
     }
     setDeleteBusy(true);
     try {
-      await authService.reauthenticate(passwordInput);
+      await backend.auth.reauthenticate(passwordInput);
       setDeleteStep(3);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : 'Password verification failed.');
@@ -119,7 +119,7 @@ export function PrivacyPage() {
     }
     setDeleteBusy(true);
     try {
-      const updated = await devicesService.scheduleAccountDeletion();
+      const updated = await backend.preferences.scheduleAccountDeletion();
       setDeletion(updated);
       setDeleteOpen(false);
       showToast('Account deletion scheduled with a 30-day grace period.', 'info');
@@ -131,7 +131,7 @@ export function PrivacyPage() {
   const handleCancelDeletion = async () => {
     setDeleteBusy(true);
     try {
-      const updated = await devicesService.cancelAccountDeletion();
+      const updated = await backend.preferences.cancelAccountDeletion();
       setDeletion(updated);
       showToast('Account deletion cancelled.', 'success');
     } finally {

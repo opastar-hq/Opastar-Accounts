@@ -8,10 +8,11 @@ import { Modal } from '../../design/components/Modal';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
-import { devicesService } from '../../services/devicesService';
+import { useBackend } from '../../lib/useBackend';
 import { ConnectedProduct } from '../../services/types';
 
 export function ProductsPage() {
+  const backend = useBackend();
   const { showToast } = useToast();
   const copy = contentEn.account.products;
 
@@ -22,7 +23,7 @@ export function ProductsPage() {
 
   useEffect(() => {
     let active = true;
-    devicesService
+    backend.preferences
       .listConnectedProducts()
       .then((list) => {
         if (active) setProducts(list);
@@ -33,13 +34,13 @@ export function ProductsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const handleDisconnect = async () => {
     if (!disconnectTarget) return;
     setBusy(true);
     try {
-      const updated = await devicesService.disconnectProduct(disconnectTarget.id);
+      const updated = await backend.preferences.disconnectProduct(disconnectTarget.id);
       setProducts(updated);
       showToast(`Disconnected ${disconnectTarget.name}.`, 'info');
       setDisconnectTarget(null);
@@ -51,7 +52,7 @@ export function ProductsPage() {
   const handleReconnect = async (product: ConnectedProduct) => {
     setBusy(true);
     try {
-      const updated = await devicesService.reconnectProduct(product.id);
+      const updated = await backend.preferences.reconnectProduct(product.id);
       setProducts(updated);
       showToast(`Reconnected ${product.name}.`, 'success');
     } finally {

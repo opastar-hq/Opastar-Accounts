@@ -33,10 +33,10 @@ The central identity and account management portal for **Opastar** (`opastar.com
 - `/privacy` — Privacy Policy (`Version 1.0 – Private Beta`)
 - `/acceptable-use` — Acceptable Use Policy (`Version 1.0 – Private Beta`)
 
-### Account Portal Routes (Backend Pending)
+### Account Portal Routes
 - `/account`, `/account/profile`, `/account/security`, `/account/devices`, `/account/products`, `/account/privacy`, `/account/preferences`
 
-> **Current Phase Note:** Backend databases, live authentication, and email delivery are not connected yet. Service boundaries in `src/services/` fail closed with `SERVICE_UNAVAILABLE`, and no fake/seeded user data or browser-persisted auth credentials exist.
+> **Current Phase (Phase 3A Foundation):** `accounts.opastar.com` uses PostgreSQL 16 + Prisma (`opastar_identity`), versioned AES-256-GCM/EdDSA/Argon2id/HMAC-SHA256 security modules, persistent OTP and rate-limit stores, and a modular Resend/SMTP `EmailService`. Auth/session/OIDC endpoints will be activated in Phases 3B–3D.
 
 ---
 

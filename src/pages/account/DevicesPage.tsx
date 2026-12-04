@@ -7,7 +7,7 @@ import { Button } from '../../design/components/Button';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
-import { devicesService } from '../../services/devicesService';
+import { useBackend } from '../../lib/useBackend';
 import { SessionDevice } from '../../services/types';
 
 const DEVICE_ICONS = {
@@ -17,6 +17,7 @@ const DEVICE_ICONS = {
 } as const;
 
 export function DevicesPage() {
+  const backend = useBackend();
   const { showToast } = useToast();
   const copy = contentEn.account.devices;
 
@@ -27,7 +28,7 @@ export function DevicesPage() {
 
   useEffect(() => {
     let active = true;
-    devicesService
+    backend.sessions
       .listDevices()
       .then((list) => {
         if (active) setDevices(list);
@@ -38,14 +39,14 @@ export function DevicesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const otherDevicesCount = devices.filter((d) => !d.isCurrent).length;
 
   const handleSignOutDevice = async (device: SessionDevice) => {
     setBusyId(device.id);
     try {
-      const updated = await devicesService.signOutDevice(device.id);
+      const updated = await backend.sessions.signOutDevice(device.id);
       setDevices(updated);
       showToast(`Signed out ${device.deviceName}.`, 'info');
     } finally {
@@ -56,7 +57,7 @@ export function DevicesPage() {
   const handleSignOutOthers = async () => {
     setSigningOutAll(true);
     try {
-      const updated = await devicesService.signOutOtherDevices();
+      const updated = await backend.sessions.signOutOtherDevices();
       setDevices(updated);
       showToast('Signed out of all other devices.', 'success');
     } finally {

@@ -10,7 +10,7 @@
 
 All sensitive credentials across `opastar-hq` repositories are strictly excluded from Git version control:
 
-- **Prohibited in Git:** API keys, private API tokens, Firebase Admin SDK service-account JSON files, private keys (`.pem`, `.key`, `.p12`, `.pfx`), database passwords/connection strings, JWT signing secrets, OAuth client secrets, SMTP credentials, cloud credentials, payment gateway secret keys, encryption keys, production `.env` values, and private certificates.
+- **Prohibited in Git:** API keys, private API tokens, service-account JSON credentials, private keys (`.pem`, `.key`, `.p12`, `.pfx`), OIDC signing keys, encryption master keys, database passwords/connection strings, JWT signing secrets, OAuth client secrets, SMTP credentials, cloud credentials, payment gateway secret keys, production `.env` values, and private certificates.
 - **Configuration Storage:**
   - Local development: `.env.local` (gitignored).
   - CI/CD pipelines: GitHub Actions Secrets / Environment Secrets.
@@ -98,7 +98,7 @@ GitHub alone is **not** a complete backup strategy. Every critical `opastar-hq` 
 Run this checklist before creating or onboarding any new repository under `opastar-hq`:
 
 - [ ] Repository visibility set to **Private** (unless public release explicitly approved).
-- [ ] `.gitignore` includes `.env`, `.env.*`, `!.env.example`, keys/certs (`*.pem`, `*.key`, `.p12`, `.pfx`), credential JSONs (`service-account.json`, `firebase-adminsdk.json`, `credentials.json`), `secrets/`, `private/`, build outputs, and OS files.
+- [ ] `.gitignore` includes `.env`, `.env.*`, `!.env.example`, keys/certs (`*.pem`, `*.key`, `.p12`, `.pfx`), credential JSONs (`service-account.json`, `credentials.json`), `secrets/`, `private/`, build outputs, and OS files.
 - [ ] `.env.example` created with safe placeholder values only (no real secrets, no `VITE_` private prefixes).
 - [ ] `SECURITY.md`, `CONTRIBUTING.md`, `README.md`, and `.github/pull_request_template.md` added.
 - [ ] `.github/workflows/ci-security.yml` and `.github/scripts/check-secrets.mjs` configured with least-privilege `contents: read`.

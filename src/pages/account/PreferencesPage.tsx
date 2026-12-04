@@ -8,10 +8,11 @@ import { Skeleton } from '../../design/components/Skeleton';
 import { useTheme } from '../../design/ThemeContext';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
-import { devicesService } from '../../services/devicesService';
+import { useBackend } from '../../lib/useBackend';
 import { NotificationPreferences } from '../../services/types';
 
 export function PreferencesPage() {
+  const backend = useBackend();
   const { theme, resolvedTheme } = useTheme();
   const { showToast } = useToast();
   const copy = contentEn.account.preferences;
@@ -24,7 +25,7 @@ export function PreferencesPage() {
 
   useEffect(() => {
     let active = true;
-    devicesService
+    backend.preferences
       .getPreferences()
       .then((res) => {
         if (active) setPrefs(res);
@@ -35,12 +36,12 @@ export function PreferencesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [backend]);
 
   const handleToggleUpdates = async () => {
     const next = !prefs.productUpdates;
     setPrefs((prev) => ({ ...prev, productUpdates: next }));
-    await devicesService.updatePreferences({ productUpdates: next });
+    await backend.preferences.updatePreferences({ productUpdates: next });
     showToast(
       next ? 'Product update emails enabled.' : 'Product update emails paused.',
       'info'

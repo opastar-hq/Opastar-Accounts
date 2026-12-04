@@ -3,7 +3,7 @@ import { Modal } from './Modal';
 import { PasswordInput } from './PasswordInput';
 import { Button } from './Button';
 import { Alert } from './Alert';
-import { authService } from '../../services/authService';
+import { useBackend } from '../../lib/useBackend';
 import { ServiceError } from '../../services/types';
 
 interface ReauthModalProps {
@@ -21,6 +21,7 @@ export function ReauthModal({
   title = 'Confirm your password',
   description = 'For your security, please verify your current password before making this change.',
 }: ReauthModalProps) {
+  const backend = useBackend();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,7 @@ export function ReauthModal({
     setLoading(true);
     setError('');
     try {
-      await authService.reauthenticate(password);
+      await backend.auth.reauthenticate(password);
       setPassword('');
       onVerified();
     } catch (err) {

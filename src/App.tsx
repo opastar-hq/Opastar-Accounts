@@ -5,6 +5,7 @@ import { ToastProvider } from './design/components/Toast';
 import { LogoFilterDefs } from './design/components/Logo';
 import { AuthProvider } from './context/AuthContext';
 import { AuthDraftProvider } from './context/AuthDraftContext';
+import { ErrorBoundary } from './design/components/ErrorBoundary';
 
 import { SignInPage } from './pages/public/SignInPage';
 import { RegisterPage } from './pages/public/RegisterPage';
@@ -33,12 +34,13 @@ import { AcceptableUsePage } from './pages/legal/AcceptableUsePage';
 export default function App() {
   return (
     <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <AuthDraftProvider>
-            <LogoFilterDefs />
-            <BrowserRouter>
-            <Routes>
+      <LogoFilterDefs />
+      <ErrorBoundary>
+        <ToastProvider>
+          <AuthProvider>
+            <AuthDraftProvider>
+              <BrowserRouter>
+                <Routes>
               {/* Default root redirects cleanly to Sign In */}
               <Route path="/" element={<Navigate to="/signin" replace />} />
 
@@ -75,11 +77,12 @@ export default function App() {
 
               {/* 404 Catch-all */}
               <Route path="*" element={<ErrorPage kind="not-found" />} />
-            </Routes>
-            </BrowserRouter>
-          </AuthDraftProvider>
-        </AuthProvider>
-      </ToastProvider>
+                </Routes>
+              </BrowserRouter>
+            </AuthDraftProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </ErrorBoundary>
     </ThemeProvider>
   );
 }
