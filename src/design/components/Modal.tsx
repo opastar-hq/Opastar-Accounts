@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -10,7 +10,14 @@ interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidthClass?: string;
+  closeOnBack?: boolean;
 }
+
+// Coordinates modal history entries across chained modals (e.g. ReauthModal -> EmailModal)
+// so browser/mobile Back button closes the active modal without breaking route history.
+let pendingBackTimer: number | null = null;
+let pendingBackPath: string | null = null;
+let pendingBackModalId: string | null = null;
 
 export function Modal({
   open,
@@ -20,25 +27,114 @@ export function Modal({
   children,
   footer,
   maxWidthClass = 'max-w-[480px]',
+  closeOnBack = true,
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const modalHistoryId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
+
+    let closedByPopstate = false;
+    const openedPath = window.location.pathname + window.location.search;
+
+    if (closeOnBack) {
+      const currentState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+
+      if (
+        pendingBackTimer !== null &&
+        pendingBackPath === openedPath &&
+        currentState.opastarModalId === pendingBackModalId
+      ) {
+        window.clearTimeout(pendingBackTimer);
+        pendingBackTimer = null;
+        pendingBackPath = null;
+        pendingBackModalId = null;
+        window.history.replaceState(
+          { ...currentState, opastarModalId: modalHistoryId },
+          ''
+        );
+      } else {
+        if (pendingBackTimer !== null) {
+          window.clearTimeout(pendingBackTimer);
+          pendingBackTimer = null;
+          pendingBackPath = null;
+          pendingBackModalId = null;
+        }
+        window.history.pushState(
+          { ...currentState, opastarModalId: modalHistoryId },
+          ''
+        );
+      }
+    }
+
+    const handlePopState = () => {
+      if (!closeOnBack) return;
+      const activeId =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>).opastarModalId
+          : undefined;
+      if (activeId !== modalHistoryId) {
+        closedByPopstate = true;
+        onCloseRef.current();
+      }
+    };
+
+    if (closeOnBack) {
+      window.addEventListener('popstate', handlePopState);
+    }
+
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      if (closeOnBack) {
+        window.removeEventListener('popstate', handlePopState);
+        const currentState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        const currentPath = window.location.pathname + window.location.search;
+        if (
+          !closedByPopstate &&
+          currentPath === openedPath &&
+          currentState?.opastarModalId === modalHistoryId
+        ) {
+          pendingBackPath = openedPath;
+          pendingBackModalId = modalHistoryId;
+          pendingBackTimer = window.setTimeout(() => {
+            pendingBackTimer = null;
+            pendingBackPath = null;
+            pendingBackModalId = null;
+            const latestState =
+              window.history.state && typeof window.history.state === 'object'
+                ? (window.history.state as Record<string, unknown>)
+                : null;
+            if (
+              window.location.pathname + window.location.search === openedPath &&
+              latestState?.opastarModalId === modalHistoryId
+            ) {
+              window.history.back();
+            }
+          }, 0);
+        }
+      }
     };
-  }, [open, onClose]);
+  }, [open, closeOnBack, modalHistoryId]);
 
   if (!open) return null;
 

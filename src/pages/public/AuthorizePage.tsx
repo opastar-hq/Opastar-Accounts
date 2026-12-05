@@ -41,7 +41,7 @@ export function AuthorizePage() {
           <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] leading-[1.5]">
             You can grant access later by signing in from {appName} again.
           </p>
-          <Button variant="primary" size="lg" onClick={() => navigate('/signin')}>
+          <Button variant="primary" size="lg" onClick={() => navigate('/signin', { replace: true })}>
             Return to sign in
           </Button>
         </div>

@@ -42,7 +42,7 @@ export function SignedOutPage() {
             {copy.returnHome}
           </a>
 
-          <Button variant="primary" size="lg" onClick={() => navigate('/signin')}>
+          <Button variant="primary" size="lg" onClick={() => navigate('/signin', { replace: true })}>
             {copy.signInAgain}
           </Button>
         </div>

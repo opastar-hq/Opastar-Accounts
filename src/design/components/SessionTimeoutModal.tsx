@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { useAuth } from '../../context/AuthContext';
 
 export function SessionTimeoutModal() {
-  const { sessionWarningOpen, setSessionWarningOpen, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { sessionWarningOpen, setSessionWarningOpen, signingOut, signOut } = useAuth();
   const [secondsLeft, setSecondsLeft] = useState(60);
 
   useEffect(() => {
@@ -19,9 +17,7 @@ export function SessionTimeoutModal() {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(interval);
-          signOut().then(() => {
-            navigate('/session-expired');
-          });
+          void signOut({ reason: 'timeout' });
           return 0;
         }
         return prev - 1;
@@ -29,21 +25,23 @@ export function SessionTimeoutModal() {
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [sessionWarningOpen, signOut, navigate]);
+  }, [sessionWarningOpen, signOut]);
 
   const handleStaySignedIn = () => {
+    if (signingOut) return;
     setSessionWarningOpen(false);
   };
 
   const handleSignOutNow = async () => {
-    await signOut();
-    navigate('/signed-out');
+    if (signingOut) return;
+    await signOut({ reason: 'user' });
   };
 
   return (
     <Modal
       open={sessionWarningOpen}
       onClose={handleStaySignedIn}
+      closeOnBack={false}
       title="Your session is about to expire"
       description="For your protection, inactive Opastar Account sessions sign out automatically."
     >
@@ -57,10 +55,10 @@ export function SessionTimeoutModal() {
         </p>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button variant="secondary" onClick={handleSignOutNow}>
+          <Button variant="secondary" onClick={handleSignOutNow} loading={signingOut}>
             Sign out
           </Button>
-          <Button variant="primary" onClick={handleStaySignedIn}>
+          <Button variant="primary" onClick={handleStaySignedIn} disabled={signingOut}>
             Stay signed in
           </Button>
         </div>

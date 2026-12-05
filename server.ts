@@ -28,6 +28,13 @@ async function startServer(): Promise<void> {
         res.status(503).send('Production build not found. Run npm run build first.');
         return;
       }
+      if (req.path === '/account' || req.path.startsWith('/account/')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+      } else {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
       res.sendFile(indexPath);
     });
   }

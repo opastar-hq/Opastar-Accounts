@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { PasswordInput } from '../../design/components/PasswordInput';
@@ -7,18 +7,22 @@ import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { evaluateRegistrationPassword } from '../../services/registrationValidation';
+import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import { shouldRedirectFromResetPassword } from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 
 export function ResetPasswordPage() {
   const backend = useBackend();
+  const { loading, signedIn } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const copy = contentEn.auth.resetPassword;
 
   const token = searchParams.get('token')?.trim() ?? '';
+  const isExpiredFlag = searchParams.get('expired') === '1';
   const [expiredOrInvalid, setExpiredOrInvalid] = useState(
-    () => searchParams.get('expired') === '1' || !searchParams.get('token')?.trim()
+    () => isExpiredFlag || !token
   );
 
   const [password, setPassword] = useState('');
@@ -97,6 +101,17 @@ export function ResetPasswordPage() {
     }
   };
 
+  if (
+    !loading &&
+    shouldRedirectFromResetPassword({
+      signedIn,
+      hasTokenParam: Boolean(token),
+      isExpiredFlag,
+    })
+  ) {
+    return <Navigate to="/account" replace />;
+  }
+
   if (expiredOrInvalid) {
     return (
       <PublicAuthLayout
@@ -118,7 +133,11 @@ export function ResetPasswordPage() {
           <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] leading-[1.5]">
             Password reset links expire after 30 minutes or once used to protect your account.
           </p>
-          <Button variant="primary" size="lg" onClick={() => navigate('/forgot-password')}>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => navigate('/forgot-password', { replace: true })}
+          >
             {copy.requestNewLink}
           </Button>
         </div>
@@ -174,6 +193,7 @@ export function ResetPasswordPage() {
             <div className="flex items-center justify-between gap-3 pt-2">
               <Link
                 to="/signin"
+                replace
                 style={{ color: 'var(--color-link)' }}
                 className="text-[14px] font-semibold hover:underline py-2"
               >

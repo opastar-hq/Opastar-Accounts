@@ -26,16 +26,16 @@ const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 };
 
 export function AccountLayout({ children }: { children: React.ReactNode }) {
-  const { signedIn, loading, sessionInvalidated } = useAuth();
+  const { signedIn, loading, signingOut, revalidatingSession, sessionInvalidated } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  if (loading || signingOut || revalidatingSession) {
     return (
       <div
         style={{ backgroundColor: 'var(--color-background)', color: 'var(--color-text-secondary)' }}
         className="min-h-screen flex items-center justify-center text-[15px]"
       >
-        Loading account...
+        {signingOut ? 'Signing out...' : 'Loading account...'}
       </div>
     );
   }

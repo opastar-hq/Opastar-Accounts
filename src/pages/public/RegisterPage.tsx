@@ -350,7 +350,10 @@ export function RegisterPage() {
         password,
         locale: 'en',
       });
+      setPassword('');
+      setConfirmPassword('');
       navigate('/verify-email', {
+        replace: true,
         state: { email: result.email, opastarEmail: result.opastarEmail },
       });
     } catch (err) {

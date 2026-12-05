@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { LogOut, Shield, SlidersHorizontal, User } from 'lucide-react';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
@@ -14,8 +14,7 @@ interface HeaderProps {
 }
 
 export function Header({ variant = 'auth' }: HeaderProps) {
-  const { user, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { user, signingOut, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -67,9 +66,9 @@ export function Header({ variant = 'auth' }: HeaderProps) {
   }, [menuOpen]);
 
   const handleSignOut = async () => {
+    if (signingOut) return;
     setMenuOpen(false);
-    await signOut();
-    navigate('/signed-out');
+    await signOut({ reason: 'user' });
   };
 
   return (
@@ -190,9 +189,10 @@ export function Header({ variant = 'auth' }: HeaderProps) {
               <button
                 type="button"
                 role="menuitem"
+                disabled={signingOut}
                 onClick={handleSignOut}
                 style={{ color: 'var(--color-error)' }}
-                className="opastar-transition w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-error-tint)] cursor-pointer text-left"
+                className="opastar-transition w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-error-tint)] cursor-pointer text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <LogOut className="h-4 w-4 shrink-0" />
                 <span>{contentEn.header.accountMenu.signOut}</span>

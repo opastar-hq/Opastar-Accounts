@@ -10,6 +10,7 @@ import { contentEn } from '../../content/content.en';
 import { useAuthDraft } from '../../context/AuthDraftContext';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import { resolveSafeReturnPath } from '../../lib/navigationPolicy';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
 import { ServiceError } from '../../services/types';
 
@@ -136,7 +137,10 @@ export function SignInPage() {
       }
       if (result.user) {
         setSignedInUser(result.user);
-        const returnTo = (location.state as { from?: string } | null)?.from || '/account';
+        const returnTo = resolveSafeReturnPath(
+          (location.state as { from?: string } | null)?.from,
+          '/account'
+        );
         navigate(returnTo, { replace: true });
       }
     } catch (err) {

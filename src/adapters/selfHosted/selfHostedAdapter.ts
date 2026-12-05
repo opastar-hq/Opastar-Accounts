@@ -139,19 +139,27 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
       cachedUser = null;
       cachedPendingEmail = '';
     },
+    checkSessionSnapshot: async () => {
+      const res = await apiClient.request<{ snapshot: AuthSessionSnapshot | null }>({
+        method: 'GET',
+        path: '/api/v1/auth/session',
+        requiresAuth: false,
+      });
+      const snapshot = res.data?.snapshot ?? null;
+      if (!snapshot) {
+        cachedUser = null;
+      }
+      return snapshot;
+    },
     onAuthStateChange: (listener) => {
       authListeners.add(listener);
       let cancelled = false;
 
       void (async () => {
         try {
-          const res = await apiClient.request<{ snapshot: AuthSessionSnapshot | null }>({
-            method: 'GET',
-            path: '/api/v1/auth/session',
-            requiresAuth: false,
-          });
+          const snapshot = await auth.checkSessionSnapshot();
           if (!cancelled) {
-            await listener(res.data?.snapshot ?? null);
+            await listener(snapshot);
           }
         } catch {
           if (!cancelled) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MailCheck } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
@@ -8,6 +8,7 @@ import { OtpInput } from '../../design/components/OtpInput';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import { shouldRedirectFromVerifyEmail } from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 
 export function VerifyEmailPage() {
@@ -16,8 +17,8 @@ export function VerifyEmailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { setSignedInUser } = useAuth();
-  const navState = location.state as { email?: string; opastarEmail?: string } | null;
+  const { loading, signedIn, user, setSignedInUser } = useAuth();
+  const navState = location.state as { email?: string; opastarEmail?: string; emailChange?: boolean } | null;
 
   const pendingEmail = navState?.email || backend.auth.getPendingEmail();
   const linkToken = searchParams.get('token')?.trim() ?? '';
@@ -157,6 +158,18 @@ export function VerifyEmailPage() {
     }
   };
 
+  if (
+    !loading &&
+    shouldRedirectFromVerifyEmail({
+      signedIn,
+      emailVerified: Boolean(user?.emailVerified),
+      hasTokenParam: Boolean(linkToken),
+      isEmailChangeFlow: Boolean(navState?.emailChange),
+    })
+  ) {
+    return <Navigate to="/account" replace />;
+  }
+
   return (
     <PublicAuthLayout
       title={copy.title}
@@ -235,6 +248,7 @@ export function VerifyEmailPage() {
 
           <Link
             to="/signin"
+            replace
             style={{ color: 'var(--color-link)' }}
             className="font-semibold hover:underline"
           >

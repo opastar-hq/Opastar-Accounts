@@ -83,7 +83,7 @@ export function ErrorPage({ kind }: ErrorPageProps) {
               variant="primary"
               size="lg"
               disabled={secondsRemaining > 0}
-              onClick={() => navigate('/signin')}
+              onClick={() => navigate('/signin', { replace: true })}
             >
               {copy.returnSignIn}
             </Button>
@@ -115,7 +115,7 @@ export function ErrorPage({ kind }: ErrorPageProps) {
           <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] leading-[1.5]">
             Your unsaved changes were protected and your session was closed safely.
           </p>
-          <Button variant="primary" size="lg" onClick={() => navigate('/signin')}>
+          <Button variant="primary" size="lg" onClick={() => navigate('/signin', { replace: true })}>
             {copy.signInCta}
           </Button>
         </div>
@@ -142,7 +142,7 @@ export function ErrorPage({ kind }: ErrorPageProps) {
         }
       >
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" size="lg" onClick={() => navigate('/signin')}>
+          <Button variant="secondary" size="lg" onClick={() => navigate('/signin', { replace: true })}>
             {copy.homeButton}
           </Button>
           <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
@@ -174,7 +174,7 @@ export function ErrorPage({ kind }: ErrorPageProps) {
         <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] leading-[1.5]">
           Check the web address or return to Opastar Account sign-in.
         </p>
-        <Button variant="primary" size="lg" onClick={() => navigate('/signin')}>
+        <Button variant="primary" size="lg" onClick={() => navigate('/signin', { replace: true })}>
           {copy.homeButton}
         </Button>
       </div>

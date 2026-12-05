@@ -55,6 +55,7 @@ export function PasskeyPage() {
         <div className="flex flex-wrap-reverse items-center justify-between gap-3 pt-1">
           <Link
             to="/signin"
+            replace
             style={{ color: 'var(--color-link)' }}
             className="text-[14px] font-semibold hover:underline px-1 py-2"
           >

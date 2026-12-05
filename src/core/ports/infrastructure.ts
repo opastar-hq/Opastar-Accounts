@@ -42,6 +42,7 @@ export interface AuthenticationProvider {
   reauthenticate(currentPassword: string): Promise<void>;
   signOut(): Promise<void>;
   clearLocalSession(): Promise<void>;
+  checkSessionSnapshot(): Promise<AuthSessionSnapshot | null>;
   onAuthStateChange(
     listener: (snapshot: AuthSessionSnapshot | null) => void | Promise<void>
   ): () => void;

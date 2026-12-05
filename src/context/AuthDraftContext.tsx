@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState } from 'react';
 
 interface AuthDraftContextValue {
   signInIdentifier: string;
   setSignInIdentifier: (value: string) => void;
+  clearSignInDraft: () => void;
 }
 
 const AuthDraftContext = createContext<AuthDraftContextValue | undefined>(undefined);
@@ -14,8 +15,12 @@ const AuthDraftContext = createContext<AuthDraftContextValue | undefined>(undefi
 export function AuthDraftProvider({ children }: { children: React.ReactNode }) {
   const [signInIdentifier, setSignInIdentifier] = useState('');
 
+  const clearSignInDraft = useCallback(() => {
+    setSignInIdentifier('');
+  }, []);
+
   return (
-    <AuthDraftContext.Provider value={{ signInIdentifier, setSignInIdentifier }}>
+    <AuthDraftContext.Provider value={{ signInIdentifier, setSignInIdentifier, clearSignInDraft }}>
       {children}
     </AuthDraftContext.Provider>
   );

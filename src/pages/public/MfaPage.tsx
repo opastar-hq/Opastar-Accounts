@@ -9,6 +9,7 @@ import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import { resolveSafeReturnPath } from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 
 export function MfaPage() {
@@ -44,7 +45,10 @@ export function MfaPage() {
     try {
       const verified = await backend.auth.verifyMfaChallenge(code, useBackup);
       setSignedInUser(verified.user);
-      const returnTo = (location.state as { from?: string } | null)?.from || '/account';
+      const returnTo = resolveSafeReturnPath(
+        (location.state as { from?: string } | null)?.from,
+        '/account'
+      );
       navigate(returnTo, { replace: true });
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'REAUTH_REQUIRED') {
@@ -138,6 +142,7 @@ export function MfaPage() {
         >
           <Link
             to="/signin"
+            replace
             style={{ color: 'var(--color-link)' }}
             className="font-semibold hover:underline"
           >
