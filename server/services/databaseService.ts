@@ -11,13 +11,42 @@ export interface DatabaseHealthResult {
   error?: string;
 }
 
+const LEGACY_ALIASES_TO_VERIFY_FULL = new Set(['prefer', 'require', 'verify-ca']);
+
+/**
+ * Normalizes legacy PostgreSQL `sslmode` aliases (`prefer`, `require`, `verify-ca`)
+ * to explicit `sslmode=verify-full` unless `uselibpqcompat=true` is explicitly set.
+ * Preserves current `pg` v8 TLS verification semantics without runtime warnings
+ * and prevents silent downgrade when upgrading to `pg` v9 / `pg-connection-string` v3.
+ */
+export function normalizePostgresConnectionString(databaseUrl: string): string {
+  const trimmed = databaseUrl.trim();
+  if (!trimmed) return '';
+
+  try {
+    const parsed = new URL(trimmed);
+    const useLibpqCompat =
+      parsed.searchParams.get('uselibpqcompat')?.trim().toLowerCase() === 'true';
+    const sslMode = parsed.searchParams.get('sslmode')?.trim().toLowerCase();
+
+    if (!useLibpqCompat && sslMode && LEGACY_ALIASES_TO_VERIFY_FULL.has(sslMode)) {
+      parsed.searchParams.set('sslmode', 'verify-full');
+      return parsed.toString();
+    }
+  } catch {
+    return trimmed;
+  }
+
+  return trimmed;
+}
+
 export class DatabaseService {
   private readonly connectionString: string;
   private pool: pg.Pool | null = null;
   private prisma: PrismaClient | null = null;
 
   constructor(databaseUrl: string) {
-    this.connectionString = databaseUrl.trim();
+    this.connectionString = normalizePostgresConnectionString(databaseUrl);
   }
 
   isConfigured(): boolean {
