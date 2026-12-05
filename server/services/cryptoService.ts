@@ -1,5 +1,15 @@
 import crypto from 'node:crypto';
-import argon2 from 'argon2';
+
+let cachedArgon2Module: typeof import('argon2') | null = null;
+
+async function getArgon2(): Promise<typeof import('argon2')> {
+  if (!cachedArgon2Module) {
+    const imported = await import('argon2');
+    const resolved = (imported as { default?: typeof import('argon2') }).default ?? imported;
+    cachedArgon2Module = resolved;
+  }
+  return cachedArgon2Module;
+}
 
 export interface EncryptionKeyRingConfig {
   currentVersion: string;
@@ -29,8 +39,7 @@ export interface VerifiedJwtResult {
   payload: Record<string, unknown>;
 }
 
-const ARGON2ID_OPTIONS = {
-  type: argon2.argon2id,
+const ARGON2ID_BASE_OPTIONS = {
   memoryCost: 65_536, // 64 MiB
   timeCost: 3,
   parallelism: 1,
@@ -163,7 +172,11 @@ export async function hashPasswordArgon2id(password: string): Promise<string> {
   if (!password) {
     throw new Error('Password or secret cannot be empty.');
   }
-  return argon2.hash(password, ARGON2ID_OPTIONS);
+  const argon2 = await getArgon2();
+  return argon2.hash(password, {
+    ...ARGON2ID_BASE_OPTIONS,
+    type: argon2.argon2id,
+  });
 }
 
 export async function verifyPasswordArgon2id(
@@ -172,6 +185,7 @@ export async function verifyPasswordArgon2id(
 ): Promise<boolean> {
   if (!hash || !candidate) return false;
   try {
+    const argon2 = await getArgon2();
     return await argon2.verify(hash, candidate);
   } catch {
     return false;

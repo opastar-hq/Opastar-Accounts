@@ -4,6 +4,7 @@ export default [
   {
     ignores: [
       'dist/**/*',
+      'dist-api/**/*',
       'node_modules/**/*',
       '.github/**/*',
       'src/**/*',

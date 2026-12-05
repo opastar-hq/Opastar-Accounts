@@ -8,6 +8,7 @@ const SKIP_DIRS = new Set([
   '.aistudio',
   'node_modules',
   'dist',
+  'dist-api',
   'build',
   'coverage',
   '.vite',
