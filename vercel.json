@@ -3,10 +3,10 @@
   "buildCommand": "npx prisma generate && npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.ts": {
+    "api/index.mts": {
       "maxDuration": 30,
       "memory": 1024,
-      "includeFiles": "server/generated/prisma/**"
+      "includeFiles": "{server/generated/prisma/**,node_modules/argon2/prebuilds/linux-x64/**}"
     }
   },
   "rewrites": [
