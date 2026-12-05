@@ -1,33 +1,14 @@
-/* global console, process */
-import fs from 'node:fs';
+/* global console */
 import { createRequire } from 'node:module';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const requireFromHere = createRequire(import.meta.url);
 
 let cachedServerModule = null;
 
-function resolveServerBundlePath() {
-  const candidates = [
-    path.resolve(currentDir, '..', 'dist-api', 'server.cjs'),
-    path.join(process.cwd(), 'dist-api', 'server.cjs'),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  throw new Error(
-    `Server bundle not found (checked: ${candidates.join(', ')}). Ensure build:vercel ran during buildCommand.`
-  );
-}
-
 function getServerApp() {
   if (!cachedServerModule) {
-    const bundlePath = resolveServerBundlePath();
-    cachedServerModule = requireFromHere(bundlePath);
+    // Static relative literal allows @vercel/nft to trace ./_app.cjs and its externals cleanly.
+    cachedServerModule = requireFromHere('./_app.cjs');
   }
   return cachedServerModule.getSharedOpastarApp().app;
 }
@@ -63,8 +44,8 @@ function sendBootstrapFailure(res, error) {
 
 /**
  * Vercel Serverless adapter forwarding `/api/*` into the portable Express app.
- * Uses only Node built-in modules at top level so startup failures are caught and logged cleanly.
- * Self-hosted deployments continue using `server.ts` directly with zero lock-in.
+ * Uses only Node built-ins at top level so startup errors are always caught and logged cleanly.
+ * Self-hosted deployments continue running `server.ts` directly with zero lock-in.
  */
 export default async function handler(req, res) {
   let app;

@@ -6,7 +6,7 @@
     "api/index.mjs": {
       "maxDuration": 30,
       "memory": 1024,
-      "includeFiles": "{dist-api/**,node_modules/@prisma/client/package.json,node_modules/@prisma/client/default.js,node_modules/@prisma/client/runtime/client.js,node_modules/@prisma/client/runtime/query_compiler_fast_bg.postgresql.*,node_modules/@prisma/client-runtime-utils/**,node_modules/argon2/package.json,node_modules/argon2/argon2.cjs,node_modules/argon2/prebuilds/linux-x64/**,node_modules/node-gyp-build/**,node_modules/@phc/**}"
+      "includeFiles": "{node_modules/argon2/**,node_modules/node-gyp-build/**,node_modules/@phc/**}"
     }
   },
   "rewrites": [

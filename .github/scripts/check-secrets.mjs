@@ -8,7 +8,6 @@ const SKIP_DIRS = new Set([
   '.aistudio',
   'node_modules',
   'dist',
-  'dist-api',
   'build',
   'coverage',
   '.vite',
@@ -167,8 +166,12 @@ for (const fullPath of files) {
     continue;
   }
 
-  // Skip scanning the audit script itself and gitignored AI Studio Firebase applet config
-  if (relPath === '.github/scripts/check-secrets.mjs' || relPath === 'firebase-applet-config.json') {
+  // Skip scanning the audit script itself, generated serverless bundle, and gitignored AI Studio Firebase applet config
+  if (
+    relPath === '.github/scripts/check-secrets.mjs' ||
+    relPath === 'api/_app.cjs' ||
+    relPath === 'firebase-applet-config.json'
+  ) {
     continue;
   }
 
