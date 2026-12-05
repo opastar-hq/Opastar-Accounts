@@ -7,19 +7,27 @@ import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { evaluateRegistrationPassword } from '../../services/registrationValidation';
+import { useBackend } from '../../lib/useBackend';
+import { ServiceError } from '../../services/types';
 
 export function ResetPasswordPage() {
+  const backend = useBackend();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const copy = contentEn.auth.resetPassword;
 
-  const isExpiredParam = searchParams.get('expired') === '1';
+  const token = searchParams.get('token')?.trim() ?? '';
+  const [expiredOrInvalid, setExpiredOrInvalid] = useState(
+    () => searchParams.get('expired') === '1' || !searchParams.get('token')?.trim()
+  );
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [serviceNotice, setServiceNotice] = useState('');
+  const [resetDone, setResetDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [attempted, setAttempted] = useState(false);
 
   const handlePasswordChange = (val: string) => {
@@ -49,7 +57,7 @@ export function ResetPasswordPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAttempted(true);
     setServiceNotice('');
@@ -70,12 +78,26 @@ export function ResetPasswordPage() {
       return;
     }
 
-    setServiceNotice(
-      'Password reset is not available yet. Opastar Accounts authentication services are not connected.'
-    );
+    setSubmitting(true);
+    try {
+      await backend.verification.resetPassword(password, token);
+      setResetDone(true);
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'EXPIRED_TOKEN') {
+        setExpiredOrInvalid(true);
+        return;
+      }
+      setServiceNotice(
+        err instanceof Error
+          ? err.message
+          : 'Password reset could not be completed right now.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  if (isExpiredParam) {
+  if (expiredOrInvalid) {
     return (
       <PublicAuthLayout
         title={copy.invalidTitle}
@@ -107,48 +129,62 @@ export function ResetPasswordPage() {
   return (
     <PublicAuthLayout title={copy.title} subtitle={copy.subtitle}>
       <div className="flex flex-col gap-5">
+        {resetDone && (
+          <Alert variant="success" title="Password updated">
+            Your password has been reset. You can now sign in with your new password.
+          </Alert>
+        )}
+
         {serviceNotice && (
           <Alert variant="info" title="Password reset unavailable">
             {serviceNotice}
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <PasswordInput
-            appearance="outlined"
-            name="new-password"
-            autoComplete="new-password"
-            label={copy.passwordLabel}
-            value={password}
-            onChange={(e) => handlePasswordChange(e.target.value)}
-            error={passwordError}
-            showStrengthMeter
-            autoFocus
-          />
-
-          <PasswordInput
-            appearance="outlined"
-            name="confirm-password"
-            autoComplete="new-password"
-            label={copy.confirmLabel}
-            value={confirmPassword}
-            onChange={(e) => handleConfirmChange(e.target.value)}
-            error={confirmError}
-          />
-
-          <div className="flex items-center justify-between gap-3 pt-2">
-            <Link
-              to="/signin"
-              style={{ color: 'var(--color-link)' }}
-              className="text-[14px] font-semibold hover:underline py-2"
-            >
+        {resetDone ? (
+          <div className="flex justify-end">
+            <Button variant="primary" size="lg" onClick={() => navigate('/signin', { replace: true })}>
               Back to sign in
-            </Link>
-            <Button type="submit" variant="primary" size="lg">
-              {copy.submitButton}
             </Button>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+            <PasswordInput
+              appearance="outlined"
+              name="new-password"
+              autoComplete="new-password"
+              label={copy.passwordLabel}
+              value={password}
+              onChange={(e) => handlePasswordChange(e.target.value)}
+              error={passwordError}
+              showStrengthMeter
+              autoFocus
+            />
+
+            <PasswordInput
+              appearance="outlined"
+              name="confirm-password"
+              autoComplete="new-password"
+              label={copy.confirmLabel}
+              value={confirmPassword}
+              onChange={(e) => handleConfirmChange(e.target.value)}
+              error={confirmError}
+            />
+
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <Link
+                to="/signin"
+                style={{ color: 'var(--color-link)' }}
+                className="text-[14px] font-semibold hover:underline py-2"
+              >
+                Back to sign in
+              </Link>
+              <Button type="submit" variant="primary" size="lg" loading={submitting}>
+                {copy.submitButton}
+              </Button>
+            </div>
+          </form>
+        )}
       </div>
     </PublicAuthLayout>
   );

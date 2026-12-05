@@ -83,8 +83,31 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
       cachedUser = res.data.user;
       return res.data;
     },
+    verifyMfaChallenge: async (code, useBackupCode) => {
+      const res = await apiClient.request<{ user: UserProfile }>({
+        method: 'POST',
+        path: '/api/v1/auth/mfa/verify',
+        body: { code, useBackupCode },
+        requiresAuth: false,
+      });
+      cachedUser = res.data.user;
+      return res.data;
+    },
+    recoverUsername: async (recoveryEmail) => {
+      const res = await apiClient.request<{ accepted: boolean }>({
+        method: 'POST',
+        path: '/api/v1/recovery/username',
+        body: { recoveryEmail },
+        requiresAuth: false,
+      });
+      return res.data;
+    },
     registerAccount: async (input) => {
-      const res = await apiClient.request<{ email: string; opastarEmail: string }>({
+      const res = await apiClient.request<{
+        email: string;
+        opastarEmail: string;
+        emailSent?: boolean;
+      }>({
         method: 'POST',
         path: '/api/v1/auth/register',
         body: { ...input, acceptedTermsVersion: '1.0' },
@@ -161,6 +184,34 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         path: '/api/v1/verification/email-otp/send',
       });
     },
+    verifyEmailOtp: async (code) => {
+      const res = await apiClient.request<{ verified: boolean; user?: UserProfile }>({
+        method: 'POST',
+        path: '/api/v1/verification/email-otp/verify',
+        body: { code },
+      });
+      if (res.data.user) {
+        cachedUser = res.data.user;
+      }
+      return res.data;
+    },
+    confirmEmailVerificationToken: async (token) => {
+      const res = await apiClient.request<{
+        verified: boolean;
+        hasSession?: boolean;
+        user?: UserProfile;
+        purpose?: 'registration' | 'email_change';
+      }>({
+        method: 'POST',
+        path: '/api/v1/verification/email-link/confirm',
+        body: { token },
+        requiresAuth: false,
+      });
+      if (res.data.hasSession && res.data.user) {
+        cachedUser = res.data.user;
+      }
+      return res.data;
+    },
     requestPasswordReset: async (email) => {
       await apiClient.request<void>({
         method: 'POST',
@@ -169,11 +220,14 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         requiresAuth: false,
       });
     },
-    resetPassword: async (newPassword, tokenValid) => {
+    resetPassword: async (newPassword, token) => {
       await apiClient.request<void>({
         method: 'POST',
         path: '/api/v1/recovery/password-reset/confirm',
-        body: { newPassword, tokenValid },
+        body: {
+          newPassword,
+          token: typeof token === 'string' ? token : '',
+        },
         requiresAuth: false,
       });
     },

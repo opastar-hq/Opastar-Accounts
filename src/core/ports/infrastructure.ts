@@ -36,7 +36,9 @@ export interface AuthenticationProvider {
     rememberDevice: boolean
   ): Promise<SignInResult>;
   signInWithPasskey(): Promise<{ user: UserProfile }>;
-  registerAccount(input: RegisterAccountInput): Promise<{ email: string; opastarEmail: string }>;
+  verifyMfaChallenge(code: string, useBackupCode: boolean): Promise<{ user: UserProfile }>;
+  recoverUsername(recoveryEmail: string): Promise<{ accepted: boolean }>;
+  registerAccount(input: RegisterAccountInput): Promise<{ email: string; opastarEmail: string; emailSent?: boolean }>;
   reauthenticate(currentPassword: string): Promise<void>;
   signOut(): Promise<void>;
   clearLocalSession(): Promise<void>;
@@ -48,8 +50,15 @@ export interface AuthenticationProvider {
 export interface VerificationProvider {
   checkEmailVerificationStatus(): Promise<{ verified: boolean; user?: UserProfile }>;
   resendVerificationEmail(): Promise<void>;
+  verifyEmailOtp(code: string): Promise<{ verified: boolean; user?: UserProfile }>;
+  confirmEmailVerificationToken(token: string): Promise<{
+    verified: boolean;
+    hasSession?: boolean;
+    user?: UserProfile;
+    purpose?: 'registration' | 'email_change';
+  }>;
   requestPasswordReset(email: string): Promise<void>;
-  resetPassword(newPassword: string, tokenValid?: boolean): Promise<void>;
+  resetPassword(newPassword: string, token?: string | boolean): Promise<void>;
   requestEmailChange(newEmail: string): Promise<{ pendingEmail: string }>;
   confirmEmailChange(expectedNewEmail?: string): Promise<UserProfile>;
   requestPhoneVerification(phone: string): Promise<{ phone: string }>;

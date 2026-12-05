@@ -1,89 +1,11 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
-import cookieParser from 'cookie-parser';
-import express, { type NextFunction, type Request, type Response } from 'express';
-import { loadServerConfig } from './server/config.ts';
-import {
-  MemoryRateLimitStore,
-  PostgresRateLimitStore,
-} from './server/middleware/rateLimit.ts';
-import {
-  apiOriginMiddleware,
-  requestIdMiddleware,
-  securityHeadersMiddleware,
-} from './server/middleware/securityHeaders.ts';
-import { PostgresUserDirectory } from './server/ports/userDirectory.ts';
-import { createApiV1Router } from './server/routes/apiV1.ts';
-import { DatabaseService } from './server/services/databaseService.ts';
-import { EmailService } from './server/services/emailService.ts';
-import {
-  InMemoryOtpChallengeBackend,
-  OtpSecurityStore,
-  PostgresOtpChallengeBackend,
-} from './server/services/otpStore.ts';
+import express from 'express';
+import { createOpastarApp } from './server/app.ts';
 
 async function startServer(): Promise<void> {
-  const config = loadServerConfig();
-  const app = express();
-
-  app.set('trust proxy', 1);
-  app.disable('x-powered-by');
-
-  app.use(requestIdMiddleware);
-  app.use(securityHeadersMiddleware(config));
-
-  const databaseService = new DatabaseService(config.databaseUrl);
-  const emailService = new EmailService(config);
-  const otpBackend = databaseService.isConfigured()
-    ? new PostgresOtpChallengeBackend(databaseService)
-    : new InMemoryOtpChallengeBackend();
-  const otpStore = new OtpSecurityStore(config.otpHashSecret, otpBackend);
-  const rateLimitStore = databaseService.isConfigured()
-    ? new PostgresRateLimitStore(databaseService)
-    : new MemoryRateLimitStore();
-  const userDirectory = new PostgresUserDirectory(databaseService);
-
-  app.use('/api/v1', apiOriginMiddleware(config));
-  app.use('/api/v1', cookieParser());
-  app.use('/api/v1', express.json({ limit: '64kb' }));
-  app.use(
-    '/api/v1',
-    createApiV1Router({
-      config,
-      databaseService,
-      emailService,
-      otpStore,
-      rateLimitStore,
-      userDirectory,
-    })
-  );
-
-  // Catch malformed JSON payloads on API routes cleanly without leaking stack traces
-  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
-    if (req.path.startsWith('/api/')) {
-      const requestId = String(res.locals.requestId ?? '');
-      if (err instanceof SyntaxError) {
-        res.status(400).json({
-          error: {
-            code: 'INVALID_CREDENTIALS',
-            message: 'Malformed JSON request body.',
-            requestId,
-          },
-        });
-        return;
-      }
-      res.status(500).json({
-        error: {
-          code: 'SERVICE_UNAVAILABLE',
-          message: 'An unexpected server error occurred.',
-          requestId,
-        },
-      });
-      return;
-    }
-    next(err);
-  });
+  const { app, config, databaseService } = createOpastarApp();
 
   if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');

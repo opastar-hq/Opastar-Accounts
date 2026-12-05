@@ -151,10 +151,22 @@ export class EmailService {
     displayName?: string;
     code: string;
     expiresInMinutes: number;
+    verificationUrl?: string;
   }): Promise<EmailSendResult> {
     const safeName = escapeHtml(params.displayName?.trim() || 'there');
     const safeCode = escapeHtml(params.code);
     const safeMinutes = String(params.expiresInMinutes);
+    const safeUrl = params.verificationUrl ? escapeHtml(params.verificationUrl) : '';
+
+    const linkSectionHtml = safeUrl
+      ? `
+        <div style="margin:20px 0 18px 0;text-align:center;">
+          <a href="${safeUrl}" style="display:inline-block;padding:12px 22px;background-color:#38BDF8;color:#031726;font-weight:600;font-size:14px;text-decoration:none;border-radius:999px;">
+            Verify Email Address
+          </a>
+        </div>
+      `
+      : '';
 
     const html = buildEmailShell({
       preheader: `Your Opastar Accounts verification code is ${params.code}`,
@@ -166,6 +178,7 @@ export class EmailService {
         <div style="margin:20px 0;padding:16px 20px;background-color:#041A2B;border:1px solid #224B6B;border-radius:12px;text-align:center;">
           <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:0.24em;color:#FFFFFF;">${safeCode}</span>
         </div>
+        ${linkSectionHtml}
         <p style="margin:0;font-size:13px;color:#93B0C4;">If you did not request this verification code, you can safely ignore this email.</p>
       `,
     });
@@ -176,6 +189,7 @@ export class EmailService {
       `Hello ${params.displayName?.trim() || 'there'},`,
       `Your verification code is: ${params.code}`,
       `This code expires in ${safeMinutes} minutes.`,
+      ...(params.verificationUrl ? ['', `Or verify directly: ${params.verificationUrl}`] : []),
       '',
       'If you did not request this code, you can safely ignore this email.',
     ].join('\n');
@@ -184,6 +198,149 @@ export class EmailService {
       from: this.transport.defaultFromEmail,
       to: params.toEmail,
       subject: `${params.code} is your Opastar verification code`,
+      html,
+      text,
+    });
+  }
+
+  async sendUsernameRecoveryEmail(params: {
+    toEmail: string;
+    usernames: string[];
+    signInUrl: string;
+  }): Promise<EmailSendResult> {
+    const safeSignInUrl = escapeHtml(params.signInUrl);
+    const itemsHtml = params.usernames
+      .map(
+        (username) =>
+          `<li style="margin:6px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:15px;color:#FFFFFF;">${escapeHtml(
+            `${username}@opastar.com`
+          )}</li>`
+      )
+      .join('');
+
+    const html = buildEmailShell({
+      preheader: 'Your Opastar Account username reminder',
+      heading: 'Your Opastar Account username',
+      appUrl: this.config.appUrl,
+      bodyHtml: `
+        <p style="margin:0 0 14px 0;">Hello,</p>
+        <p style="margin:0 0 14px 0;">Here ${params.usernames.length === 1 ? 'is the Opastar Account' : 'are the Opastar Accounts'} associated with this recovery email address:</p>
+        <div style="margin:18px 0;padding:14px 18px;background-color:#041A2B;border:1px solid #224B6B;border-radius:12px;">
+          <ul style="margin:0;padding-left:18px;">
+            ${itemsHtml}
+          </ul>
+        </div>
+        <div style="margin:18px 0;">
+          <a href="${safeSignInUrl}" style="display:inline-block;padding:11px 20px;background-color:#38BDF8;color:#031726;font-weight:600;font-size:14px;text-decoration:none;border-radius:999px;">
+            Sign In to Opastar
+          </a>
+        </div>
+        <p style="margin:0;font-size:13px;color:#93B0C4;">If you did not request this reminder, you can safely ignore this email.</p>
+      `,
+    });
+
+    const text = [
+      'Opastar Accounts - Username Reminder',
+      '',
+      'Accounts associated with this recovery email:',
+      ...params.usernames.map((u) => ` - ${u}@opastar.com`),
+      '',
+      `Sign in: ${params.signInUrl}`,
+    ].join('\n');
+
+    return this.transport.send({
+      from: this.transport.defaultFromEmail,
+      to: params.toEmail,
+      subject: 'Your Opastar Account username',
+      html,
+      text,
+    });
+  }
+
+  async sendPasswordResetEmail(params: {
+    toEmail: string;
+    displayName?: string;
+    resetUrl: string;
+    expiresInMinutes: number;
+  }): Promise<EmailSendResult> {
+    const safeName = escapeHtml(params.displayName?.trim() || 'there');
+    const safeResetUrl = escapeHtml(params.resetUrl);
+    const safeMinutes = String(params.expiresInMinutes);
+
+    const html = buildEmailShell({
+      preheader: 'Reset your Opastar Account password',
+      heading: 'Reset your password',
+      appUrl: this.config.appUrl,
+      bodyHtml: `
+        <p style="margin:0 0 14px 0;">Hello ${safeName},</p>
+        <p style="margin:0 0 18px 0;">We received a request to reset the password for your Opastar Account. Use the button below within ${safeMinutes} minutes to choose a new password.</p>
+        <div style="margin:20px 0;">
+          <a href="${safeResetUrl}" style="display:inline-block;padding:12px 22px;background-color:#38BDF8;color:#031726;font-weight:600;font-size:14px;text-decoration:none;border-radius:999px;">
+            Reset Password
+          </a>
+        </div>
+        <p style="margin:0 0 12px 0;font-size:13px;color:#93B0C4;word-break:break-all;">If the button does not work, copy this link into your browser:<br />${safeResetUrl}</p>
+        <p style="margin:0;font-size:13px;color:#93B0C4;">If you did not request a password reset, no changes were made and you can safely ignore this email.</p>
+      `,
+    });
+
+    const text = [
+      'Opastar Accounts - Password Reset',
+      '',
+      `Hello ${params.displayName?.trim() || 'there'},`,
+      `Reset your password within ${safeMinutes} minutes:`,
+      params.resetUrl,
+      '',
+      'If you did not request this, you can safely ignore this email.',
+    ].join('\n');
+
+    return this.transport.send({
+      from: this.transport.defaultFromEmail,
+      to: params.toEmail,
+      subject: 'Reset your Opastar Account password',
+      html,
+      text,
+    });
+  }
+
+  async sendEmailChangeVerificationEmail(params: {
+    toEmail: string;
+    displayName?: string;
+    verificationUrl: string;
+    expiresInMinutes: number;
+  }): Promise<EmailSendResult> {
+    const safeName = escapeHtml(params.displayName?.trim() || 'there');
+    const safeUrl = escapeHtml(params.verificationUrl);
+    const safeMinutes = String(params.expiresInMinutes);
+
+    const html = buildEmailShell({
+      preheader: 'Confirm your new Opastar Account recovery email',
+      heading: 'Confirm your new recovery email',
+      appUrl: this.config.appUrl,
+      bodyHtml: `
+        <p style="margin:0 0 14px 0;">Hello ${safeName},</p>
+        <p style="margin:0 0 18px 0;">Confirm that you want to use this address as the primary recovery email for your Opastar Account. This link expires in ${safeMinutes} minutes.</p>
+        <div style="margin:20px 0;">
+          <a href="${safeUrl}" style="display:inline-block;padding:12px 22px;background-color:#38BDF8;color:#031726;font-weight:600;font-size:14px;text-decoration:none;border-radius:999px;">
+            Confirm New Email
+          </a>
+        </div>
+        <p style="margin:0;font-size:13px;color:#93B0C4;">If you did not request this change, ignore this email and change your Opastar Account password.</p>
+      `,
+    });
+
+    const text = [
+      'Opastar Accounts - Confirm New Email',
+      '',
+      `Hello ${params.displayName?.trim() || 'there'},`,
+      `Confirm your new recovery email within ${safeMinutes} minutes:`,
+      params.verificationUrl,
+    ].join('\n');
+
+    return this.transport.send({
+      from: this.transport.defaultFromEmail,
+      to: params.toEmail,
+      subject: 'Confirm your new Opastar recovery email',
       html,
       text,
     });

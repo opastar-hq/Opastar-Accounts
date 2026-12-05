@@ -51,8 +51,9 @@ export function securityHeadersMiddleware(config: ServerConfig): RequestHandler 
 export function isAllowedRequestOrigin(origin: string, req: Request, config: ServerConfig): boolean {
   try {
     const parsedOrigin = new URL(origin);
-    const requestHost = req.header('x-forwarded-host') || req.header('host');
-    if (requestHost && parsedOrigin.host === requestHost) {
+    const rawHost = req.header('x-forwarded-host') || req.header('host') || '';
+    const requestHost = rawHost.split(',')[0]?.trim().toLowerCase();
+    if (requestHost && parsedOrigin.host.toLowerCase() === requestHost) {
       return true;
     }
   } catch {

@@ -126,6 +126,10 @@ export function SignInPage() {
     setSubmitting(true);
     try {
       const result = await backend.auth.signInWithPassword(identifier, password, rememberDevice);
+      if (result.requiresMfa) {
+        navigate('/mfa', { state: { from: (location.state as { from?: string } | null)?.from } });
+        return;
+      }
       if (result.requiresEmailVerification) {
         navigate('/verify-email', { state: { email: identifier.trim().toLowerCase() } });
         return;

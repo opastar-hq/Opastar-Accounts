@@ -32,10 +32,11 @@ export class DatabaseService {
     }
 
     if (!this.pool) {
+      const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
       this.pool = new Pool({
         connectionString: this.connectionString,
-        max: 15,
-        idleTimeoutMillis: 30_000,
+        max: isServerless ? 5 : 15,
+        idleTimeoutMillis: isServerless ? 20_000 : 30_000,
         connectionTimeoutMillis: 10_000,
       });
 

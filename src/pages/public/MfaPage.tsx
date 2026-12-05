@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { OtpInput } from '../../design/components/OtpInput';
@@ -7,8 +7,15 @@ import { Input } from '../../design/components/Input';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
+import { useAuth } from '../../context/AuthContext';
+import { useBackend } from '../../lib/useBackend';
+import { ServiceError } from '../../services/types';
 
 export function MfaPage() {
+  const backend = useBackend();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { setSignedInUser } = useAuth();
   const copy = contentEn.auth.mfa;
 
   const [useBackup, setUseBackup] = useState(false);
@@ -16,8 +23,9 @@ export function MfaPage() {
   const [backupCode, setBackupCode] = useState('');
   const [error, setError] = useState('');
   const [serviceNotice, setServiceNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setServiceNotice('');
@@ -32,9 +40,25 @@ export function MfaPage() {
       return;
     }
 
-    setServiceNotice(
-      'Two-step verification is not available yet. Opastar Accounts authentication services are not connected.'
-    );
+    setSubmitting(true);
+    try {
+      const verified = await backend.auth.verifyMfaChallenge(code, useBackup);
+      setSignedInUser(verified.user);
+      const returnTo = (location.state as { from?: string } | null)?.from || '/account';
+      navigate(returnTo, { replace: true });
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'REAUTH_REQUIRED') {
+        navigate('/signin', { replace: true });
+        return;
+      }
+      if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
+        setServiceNotice(err.message);
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to verify code.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -102,7 +126,7 @@ export function MfaPage() {
               {useBackup ? copy.useAuthenticatorLink : copy.useBackupLink}
             </button>
 
-            <Button type="submit" variant="primary" size="lg">
+            <Button type="submit" variant="primary" size="lg" loading={submitting}>
               {copy.verifyButton}
             </Button>
           </div>
@@ -113,11 +137,11 @@ export function MfaPage() {
           className="border-t pt-4 text-[14px]"
         >
           <Link
-            to="/passkey"
+            to="/signin"
             style={{ color: 'var(--color-link)' }}
             className="font-semibold hover:underline"
           >
-            {copy.usePasskeyLink}
+            Back to sign in
           </Link>
         </div>
       </div>

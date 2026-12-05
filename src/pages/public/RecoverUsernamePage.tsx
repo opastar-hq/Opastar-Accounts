@@ -5,8 +5,10 @@ import { Input } from '../../design/components/Input';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
+import { useBackend } from '../../lib/useBackend';
 
 export function RecoverUsernamePage() {
+  const backend = useBackend();
   const location = useLocation();
   const navigate = useNavigate();
   const navState = location.state as { identifier?: string; fromSignIn?: boolean } | null;
@@ -14,10 +16,13 @@ export function RecoverUsernamePage() {
   const [recoveryEmail, setRecoveryEmail] = useState(() => navState?.identifier?.trim() ?? '');
   const [error, setError] = useState('');
   const [serviceNotice, setServiceNotice] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setServiceNotice('');
+    setSubmitted(false);
 
     const validation = validateRecoveryEmail(recoveryEmail);
     if (!validation.valid) {
@@ -26,10 +31,19 @@ export function RecoverUsernamePage() {
     }
     setError('');
 
-    // Never simulate OTP delivery or show fake account results
-    setServiceNotice(
-      'Account recovery is not available yet. Opastar Accounts recovery services are not connected.'
-    );
+    setSubmitting(true);
+    try {
+      await backend.auth.recoverUsername(validation.normalized ?? recoveryEmail.trim());
+      setSubmitted(true);
+    } catch (err) {
+      setServiceNotice(
+        err instanceof Error
+          ? err.message
+          : 'Account recovery is not available right now.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -38,6 +52,12 @@ export function RecoverUsernamePage() {
       subtitle="Enter your recovery email address to look up your Opastar Account."
     >
       <div className="flex flex-col gap-5">
+        {submitted && (
+          <Alert variant="success" title="Check your inbox">
+            If an Opastar Account is linked to {recoveryEmail.trim().toLowerCase()}, we sent your username details to that email address.
+          </Alert>
+        )}
+
         {serviceNotice && (
           <Alert variant="info" title="Account recovery unavailable">
             {serviceNotice}
@@ -57,6 +77,7 @@ export function RecoverUsernamePage() {
               setRecoveryEmail(e.target.value);
               if (error) setError('');
               if (serviceNotice) setServiceNotice('');
+              if (submitted) setSubmitted(false);
             }}
             error={error}
           />
@@ -76,7 +97,7 @@ export function RecoverUsernamePage() {
               Back to sign in
             </Link>
 
-            <Button type="submit" variant="primary" size="md">
+            <Button type="submit" variant="primary" size="md" loading={submitting}>
               Continue
             </Button>
           </div>

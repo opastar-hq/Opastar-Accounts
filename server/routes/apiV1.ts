@@ -7,15 +7,29 @@ import {
 } from '../middleware/rateLimit.ts';
 import {
   requireSessionAuth,
+  validateCookieMutationCsrf,
   type AuthenticatedSubject,
 } from '../middleware/requireAuth.ts';
 import type { UserDirectoryPort } from '../ports/userDirectory.ts';
+import { AccountService } from '../services/accountService.ts';
+import {
+  AuthService,
+  DomainServiceError,
+  MFA_CHALLENGE_COOKIE_NAME,
+} from '../services/authService.ts';
 import type { DatabaseService } from '../services/databaseService.ts';
 import {
   EmailService,
   type SecurityAlertEventType,
 } from '../services/emailService.ts';
 import { OtpSecurityStore } from '../services/otpStore.ts';
+import {
+  clearNamedHttpOnlyCookie,
+  clearSessionCookie,
+  setNamedHttpOnlyCookie,
+  setSessionCookie,
+} from '../services/sessionCookie.ts';
+import { resolvePublicOriginFromRequest } from '../services/userMapper.ts';
 
 const ALLOWED_SECURITY_EVENTS = new Set<SecurityAlertEventType>([
   'new_signin',
@@ -42,6 +56,9 @@ function sendError(
   message: string,
   retryAfterSeconds?: number
 ): void {
+  if (retryAfterSeconds !== undefined) {
+    res.setHeader('Retry-After', String(retryAfterSeconds));
+  }
   res.status(status).json({
     error: {
       code,
@@ -50,6 +67,30 @@ function sendError(
       ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
     },
   });
+}
+
+function handleRouteError(res: Response, error: unknown, contextLabel: string): void {
+  if (error instanceof DomainServiceError) {
+    sendError(
+      res,
+      error.status,
+      error.code,
+      error.message,
+      error.retryAfterSeconds
+    );
+    return;
+  }
+
+  console.error(
+    `[api:v1] ${contextLabel} error:`,
+    error instanceof Error ? error.message : 'Unexpected server error'
+  );
+  sendError(
+    res,
+    500,
+    'SERVICE_UNAVAILABLE',
+    'An unexpected server error occurred. Please try again.'
+  );
 }
 
 function summarizeUserAgent(req: Request, clientDeviceHint?: unknown): string {
@@ -95,33 +136,80 @@ export function createApiV1Router(deps: {
   const router = express.Router();
   const { config, databaseService, emailService, otpStore, rateLimitStore, userDirectory } = deps;
 
+  const authService = new AuthService({
+    config,
+    databaseService,
+    otpStore,
+    userDirectory,
+  });
+  const accountService = new AccountService({
+    config,
+    databaseService,
+  });
+
   const verifyAuthenticated = requireSessionAuth(config, databaseService, {
     requireVerifiedEmail: false,
   });
   const verifyVerifiedUser = requireSessionAuth(config, databaseService, {
     requireVerifiedEmail: true,
   });
+  const verifyRecentReauthUser = requireSessionAuth(config, databaseService, {
+    requireVerifiedEmail: true,
+    maxReauthAgeSeconds: 600,
+  });
 
   const resolveLimiter = createRateLimiter({
     bucket: 'auth_resolve',
-    maxRequests: 20,
+    maxRequests: 25,
     windowSeconds: 900,
     keyResolver: (req) => extractClientIp(req),
     store: rateLimitStore,
   });
 
-  const recoveryLimiter = createRateLimiter({
-    bucket: 'recovery_username',
-    maxRequests: 3,
+  const usernameAvailLimiter = createRateLimiter({
+    bucket: 'auth_username_availability',
+    maxRequests: 40,
+    windowSeconds: 300,
+    keyResolver: (req) => extractClientIp(req),
+    store: rateLimitStore,
+  });
+
+  const registerLimiter = createRateLimiter({
+    bucket: 'auth_register',
+    maxRequests: 8,
+    windowSeconds: 900,
+    keyResolver: (req) => extractClientIp(req),
+    store: rateLimitStore,
+  });
+
+  const signInLimiter = createRateLimiter({
+    bucket: 'auth_signin',
+    maxRequests: 20,
     windowSeconds: 900,
     keyResolver: (req) => {
-      const email =
-        req.body && typeof req.body === 'object' && 'recoveryEmail' in req.body
-          ? String((req.body as { recoveryEmail?: unknown }).recoveryEmail ?? '')
+      const id =
+        req.body && typeof req.body === 'object' && 'identifier' in req.body
+          ? String((req.body as { identifier?: unknown }).identifier ?? '')
               .trim()
               .toLowerCase()
-              .slice(0, 254)
+              .slice(0, 120)
           : '';
+      return `${extractClientIp(req)}:${id || 'anon'}`;
+    },
+    store: rateLimitStore,
+  });
+
+  const recoveryLimiter = createRateLimiter({
+    bucket: 'recovery_request',
+    maxRequests: 5,
+    windowSeconds: 900,
+    keyResolver: (req) => {
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const email = String(body.recoveryEmail ?? body.email ?? '')
+        .trim()
+        .toLowerCase()
+        .slice(0, 254);
       return `${extractClientIp(req)}:${email || 'none'}`;
     },
     store: rateLimitStore,
@@ -160,10 +248,12 @@ export function createApiV1Router(deps: {
     store: rateLimitStore,
   });
 
+  // ---------------------------------------------------------------------------
+  // Health
+  // ---------------------------------------------------------------------------
   router.get('/health', async (_req, res) => {
     const dbHealth = await databaseService.checkHealth();
-    const status =
-      dbHealth.configured && !dbHealth.connected ? 'degraded' : 'ok';
+    const status = dbHealth.configured && !dbHealth.connected ? 'degraded' : 'ok';
 
     sendSuccess(res, 200, {
       status,
@@ -177,6 +267,19 @@ export function createApiV1Router(deps: {
       },
       ...(dbHealth.latencyMs !== undefined ? { databaseLatencyMs: dbHealth.latencyMs } : {}),
     });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Public Authentication & Registration
+  // ---------------------------------------------------------------------------
+  router.get('/auth/username-availability', usernameAvailLimiter, async (req, res) => {
+    try {
+      const username = typeof req.query.username === 'string' ? req.query.username : '';
+      const result = await authService.checkUsernameAvailability(username);
+      sendSuccess(res, 200, result);
+    } catch (error) {
+      handleRouteError(res, error, 'username-availability');
+    }
   });
 
   router.post('/auth/resolve-identifier', resolveLimiter, async (req, res) => {
@@ -213,35 +316,193 @@ export function createApiV1Router(deps: {
     });
   });
 
-  router.post('/recovery/username', recoveryLimiter, async (req, res) => {
-    const rawEmail =
-      req.body && typeof req.body === 'object' && 'recoveryEmail' in req.body
-        ? (req.body as { recoveryEmail?: unknown }).recoveryEmail
-        : undefined;
+  router.post('/auth/register', registerLimiter, async (req, res) => {
+    try {
+      const registered = await authService.registerAccount(req.body, req);
+      setSessionCookie(req, res, config, registered.rawSessionToken, registered.sessionMaxAgeMs);
 
-    if (
-      typeof rawEmail !== 'string' ||
-      rawEmail.trim().length < 5 ||
-      rawEmail.trim().length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail.trim())
-    ) {
-      sendError(res, 400, 'INVALID_CREDENTIALS', 'Enter a valid recovery email address.');
-      return;
+      const publicOrigin = resolvePublicOriginFromRequest(req, config);
+      const verificationUrl = `${publicOrigin}/verify-email?token=${encodeURIComponent(
+        registered.verificationToken
+      )}`;
+
+      let emailSent = false;
+      if (emailService.isConfigured()) {
+        const delivery = await emailService.sendVerificationOtpEmail({
+          toEmail: registered.email,
+          displayName: registered.displayName,
+          code: registered.verificationCode,
+          expiresInMinutes: Math.max(1, Math.round(registered.otpExpiresInSeconds / 60)),
+          verificationUrl,
+        });
+        emailSent = delivery.sent;
+      }
+
+      sendSuccess(res, 201, {
+        email: registered.email,
+        opastarEmail: registered.opastarEmail,
+        emailSent,
+      });
+    } catch (error) {
+      handleRouteError(res, error, 'auth-register');
     }
+  });
 
-    if (!userDirectory.isReady() || !emailService.isConfigured()) {
-      sendError(
-        res,
-        503,
-        'SERVICE_UNAVAILABLE',
-        'Account recovery requires PostgreSQL and Resend configuration.'
+  router.post('/auth/signin', signInLimiter, async (req, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const identifier = typeof body.identifier === 'string' ? body.identifier : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      const rememberDevice = Boolean(body.rememberDevice);
+
+      const outcome = await authService.signInWithPassword(
+        identifier,
+        password,
+        rememberDevice,
+        req
       );
+
+      if (outcome.mfaChallengeToken) {
+        setNamedHttpOnlyCookie(
+          req,
+          res,
+          config,
+          MFA_CHALLENGE_COOKIE_NAME,
+          outcome.mfaChallengeToken,
+          5 * 60 * 1000
+        );
+      } else if (outcome.rawSessionToken && outcome.sessionMaxAgeMs) {
+        setSessionCookie(
+          req,
+          res,
+          config,
+          outcome.rawSessionToken,
+          outcome.sessionMaxAgeMs
+        );
+      }
+
+      if (outcome.result.requiresEmailVerification && emailService.isConfigured()) {
+        const issued = await otpStore.issueCode(
+          outcome.userId,
+          'email_verification',
+          outcome.primaryEmail
+        );
+        if (issued.ok) {
+          const linkToken = await authService.createVerificationLinkToken(
+            outcome.userId,
+            outcome.primaryEmail,
+            'registration'
+          );
+          const publicOrigin = resolvePublicOriginFromRequest(req, config);
+          await emailService.sendVerificationOtpEmail({
+            toEmail: outcome.primaryEmail,
+            displayName: outcome.displayName,
+            code: issued.code,
+            expiresInMinutes: Math.max(1, Math.round(issued.expiresInSeconds / 60)),
+            verificationUrl: `${publicOrigin}/verify-email?token=${encodeURIComponent(linkToken)}`,
+          });
+        }
+      }
+
+      sendSuccess(res, 200, outcome.result);
+    } catch (error) {
+      handleRouteError(res, error, 'auth-signin');
+    }
+  });
+
+  router.post('/auth/mfa/verify', signInLimiter, async (req, res) => {
+    if (!validateCookieMutationCsrf(req, config)) {
+      sendError(res, 403, 'REAUTH_REQUIRED', 'Cross-site state change rejected.');
       return;
     }
 
-    sendSuccess(res, 202, {
-      accepted: true,
-    });
+    try {
+      const cookies = (req.cookies ?? {}) as Record<string, unknown>;
+      const challengeToken =
+        typeof cookies[MFA_CHALLENGE_COOKIE_NAME] === 'string'
+          ? String(cookies[MFA_CHALLENGE_COOKIE_NAME]).trim()
+          : '';
+
+      if (!challengeToken) {
+        sendError(
+          res,
+          401,
+          'REAUTH_REQUIRED',
+          'Your two-step verification session expired. Please sign in again.'
+        );
+        return;
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const code = typeof body.code === 'string' ? body.code : '';
+      const useBackupCode = Boolean(body.useBackupCode);
+
+      const verified = await authService.completeMfaChallenge({
+        challengeToken,
+        code,
+        useBackupCode,
+        req,
+      });
+
+      clearNamedHttpOnlyCookie(req, res, config, MFA_CHALLENGE_COOKIE_NAME);
+      setSessionCookie(req, res, config, verified.rawSessionToken, verified.sessionMaxAgeMs);
+
+      sendSuccess(res, 200, { user: verified.user });
+    } catch (error) {
+      handleRouteError(res, error, 'auth-mfa-verify');
+    }
+  });
+
+  router.get('/auth/session', async (req, res) => {
+    try {
+      const snapshot = await authService.getSessionSnapshot(req);
+      sendSuccess(res, 200, { snapshot });
+    } catch (error) {
+      handleRouteError(res, error, 'auth-session');
+    }
+  });
+
+  router.post('/auth/signout', async (req, res) => {
+    if (!validateCookieMutationCsrf(req, config)) {
+      sendError(res, 403, 'REAUTH_REQUIRED', 'Cross-site state change rejected.');
+      return;
+    }
+
+    try {
+      const cookies = (req.cookies ?? {}) as Record<string, unknown>;
+      const rawToken =
+        typeof cookies[config.sessionCookieName] === 'string'
+          ? String(cookies[config.sessionCookieName]).trim()
+          : '';
+      await authService.signOutByRawToken(rawToken, req);
+    } catch (error) {
+      console.error(
+        '[api:v1] signout warning:',
+        error instanceof Error ? error.message : 'Signout error'
+      );
+    } finally {
+      clearSessionCookie(req, res, config);
+      clearNamedHttpOnlyCookie(req, res, config, MFA_CHALLENGE_COOKIE_NAME);
+    }
+
+    sendSuccess(res, 200, { signedOut: true });
+  });
+
+  router.post('/auth/reauthenticate', verifyAuthenticated, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const currentPassword =
+        typeof body.currentPassword === 'string' ? body.currentPassword : '';
+
+      await authService.reauthenticate(authUser.uid, authUser.sessionId, currentPassword);
+      sendSuccess(res, 200, { verified: true });
+    } catch (error) {
+      handleRouteError(res, error, 'auth-reauthenticate');
+    }
   });
 
   router.post(
@@ -287,71 +548,100 @@ export function createApiV1Router(deps: {
 
       sendSuccess(res, 200, {
         delivered: true,
-        provider: 'resend',
+        provider: emailService.getTransportName(),
       });
     }
   );
+
+  // ---------------------------------------------------------------------------
+  // Verification & Recovery
+  // ---------------------------------------------------------------------------
+  router.get('/verification/email/status', verifyAuthenticated, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const status = await authService.getEmailVerificationStatus(authUser.uid);
+      sendSuccess(res, 200, status);
+    } catch (error) {
+      handleRouteError(res, error, 'verification-email-status');
+    }
+  });
 
   router.post(
     '/verification/email-otp/send',
     verifyAuthenticated,
     otpSendLimiter,
     async (req, res) => {
-      const authUser = res.locals.authUser as AuthenticatedSubject;
-      if (!authUser.email) {
-        sendError(
-          res,
-          400,
-          'INVALID_CREDENTIALS',
-          'No target recovery email address is associated with this session.'
+      try {
+        const authUser = res.locals.authUser as AuthenticatedSubject;
+        if (!authUser.email) {
+          sendError(
+            res,
+            400,
+            'INVALID_CREDENTIALS',
+            'No target recovery email address is associated with this session.'
+          );
+          return;
+        }
+
+        if (!emailService.isConfigured()) {
+          sendError(
+            res,
+            503,
+            'SERVICE_UNAVAILABLE',
+            'Transactional email delivery is not configured yet. Configure RESEND_API_KEY on the server.'
+          );
+          return;
+        }
+
+        const issued = await otpStore.issueCode(
+          authUser.uid,
+          'email_verification',
+          authUser.email
         );
-        return;
-      }
+        if (issued.ok === false) {
+          sendError(
+            res,
+            429,
+            'RATE_LIMITED',
+            `Please wait ${issued.retryAfterSeconds}s before requesting another code.`,
+            issued.retryAfterSeconds
+          );
+          return;
+        }
 
-      if (!emailService.isConfigured()) {
-        sendError(
-          res,
-          503,
-          'SERVICE_UNAVAILABLE',
-          'Transactional email delivery is not configured yet. Configure RESEND_API_KEY on the server.'
+        const linkToken = await authService.createVerificationLinkToken(
+          authUser.uid,
+          authUser.email,
+          'registration'
         );
-        return;
+        const publicOrigin = resolvePublicOriginFromRequest(req, config);
+        const verificationUrl = `${publicOrigin}/verify-email?token=${encodeURIComponent(linkToken)}`;
+
+        const delivery = await emailService.sendVerificationOtpEmail({
+          toEmail: authUser.email,
+          displayName: authUser.name,
+          code: issued.code,
+          expiresInMinutes: Math.max(1, Math.round(issued.expiresInSeconds / 60)),
+          verificationUrl,
+        });
+
+        if (!delivery.sent) {
+          sendError(
+            res,
+            503,
+            'SERVICE_UNAVAILABLE',
+            'Unable to deliver verification email right now. Please try again shortly.'
+          );
+          return;
+        }
+
+        sendSuccess(res, 200, {
+          sent: true,
+          expiresInSeconds: issued.expiresInSeconds,
+        });
+      } catch (error) {
+        handleRouteError(res, error, 'verification-email-otp-send');
       }
-
-      const issued = await otpStore.issueCode(authUser.uid, 'email_verification', authUser.email);
-      if (issued.ok === false) {
-        res.setHeader('Retry-After', String(issued.retryAfterSeconds));
-        sendError(
-          res,
-          429,
-          'RATE_LIMITED',
-          `Please wait ${issued.retryAfterSeconds}s before requesting another code.`,
-          issued.retryAfterSeconds
-        );
-        return;
-      }
-
-      const delivery = await emailService.sendVerificationOtpEmail({
-        toEmail: authUser.email,
-        displayName: authUser.name,
-        code: issued.code,
-        expiresInMinutes: Math.max(1, Math.round(issued.expiresInSeconds / 60)),
-      });
-
-      if (!delivery.sent) {
-        sendError(
-          res,
-          503,
-          'SERVICE_UNAVAILABLE',
-          'Unable to deliver verification email right now. Please try again shortly.'
-        );
-        return;
-      }
-
-      sendSuccess(res, 200, {
-        sent: true,
-        expiresInSeconds: issued.expiresInSeconds,
-      });
     }
   );
 
@@ -360,60 +650,558 @@ export function createApiV1Router(deps: {
     verifyAuthenticated,
     otpVerifyLimiter,
     async (req, res) => {
-      const authUser = res.locals.authUser as AuthenticatedSubject;
-      const body =
-        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      try {
+        const authUser = res.locals.authUser as AuthenticatedSubject;
+        const body =
+          req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+        const code = typeof body.code === 'string' ? body.code.trim() : '';
 
-      if (!/^\d{6}$/.test(code)) {
-        sendError(res, 400, 'INVALID_CODE', 'Enter a valid 6-digit verification code.');
-        return;
-      }
-
-      const result = await otpStore.verifyCode(
-        authUser.uid,
-        'email_verification',
-        authUser.email,
-        code
-      );
-
-      if (result.ok === false) {
-        if (result.reason === 'expired' || result.reason === 'missing') {
-          sendError(
-            res,
-            400,
-            'EXPIRED_TOKEN',
-            'Your verification code has expired or was not found. Request a new code.'
-          );
+        if (!/^\d{6}$/.test(code)) {
+          sendError(res, 400, 'INVALID_CODE', 'Enter a valid 6-digit verification code.');
           return;
         }
-        if (result.reason === 'attempts_exceeded') {
-          sendError(
-            res,
-            429,
-            'RATE_LIMITED',
-            'Too many incorrect attempts. Please request a new verification code.',
-            60
-          );
+
+        const result = await otpStore.verifyCode(
+          authUser.uid,
+          'email_verification',
+          authUser.email,
+          code
+        );
+
+        if (result.ok === false) {
+          if (result.reason === 'expired' || result.reason === 'missing') {
+            sendError(
+              res,
+              400,
+              'EXPIRED_TOKEN',
+              'Your verification code has expired or was not found. Request a new code.'
+            );
+            return;
+          }
+          if (result.reason === 'attempts_exceeded') {
+            sendError(
+              res,
+              429,
+              'RATE_LIMITED',
+              'Too many incorrect attempts. Please request a new verification code.',
+              60
+            );
+            return;
+          }
+          sendError(res, 400, 'INVALID_CODE', 'The verification code is incorrect.');
           return;
         }
-        sendError(res, 400, 'INVALID_CODE', 'The verification code is incorrect.');
-        return;
-      }
 
-      sendSuccess(res, 200, {
-        verified: true,
-      });
+        const user = await authService.markPrimaryEmailVerified(authUser.uid, req);
+        sendSuccess(res, 200, {
+          verified: true,
+          user,
+        });
+      } catch (error) {
+        handleRouteError(res, error, 'verification-email-otp-verify');
+      }
     }
   );
 
+  router.post('/verification/email-link/confirm', otpVerifyLimiter, async (req, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const token = typeof body.token === 'string' ? body.token : '';
+      const result = await authService.confirmEmailVerificationToken(token, req);
+      const snapshot = await authService.getSessionSnapshot(req);
+      const hasMatchingSession = Boolean(snapshot && snapshot.uid === result.user.id);
+
+      sendSuccess(res, 200, {
+        verified: true,
+        hasSession: hasMatchingSession,
+        purpose: result.purpose,
+        ...(hasMatchingSession ? { user: result.user } : {}),
+      });
+    } catch (error) {
+      handleRouteError(res, error, 'verification-email-link-confirm');
+    }
+  });
+
+  router.post('/verification/email-change', verifyRecentReauthUser, otpSendLimiter, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      if (!emailService.isConfigured()) {
+        sendError(
+          res,
+          503,
+          'SERVICE_UNAVAILABLE',
+          'Email delivery is not configured yet.'
+        );
+        return;
+      }
+
+      const pending = await accountService.requestEmailChange(authUser.uid, body.newEmail);
+      const publicOrigin = resolvePublicOriginFromRequest(req, config);
+      const verificationUrl = `${publicOrigin}/verify-email?token=${encodeURIComponent(
+        pending.rawToken
+      )}`;
+
+      const delivery = await emailService.sendEmailChangeVerificationEmail({
+        toEmail: pending.pendingEmail,
+        displayName: pending.displayName,
+        verificationUrl,
+        expiresInMinutes: 30,
+      });
+
+      if (!delivery.sent) {
+        sendError(
+          res,
+          503,
+          'SERVICE_UNAVAILABLE',
+          'Unable to send verification link to that email address right now.'
+        );
+        return;
+      }
+
+      // Security alert to existing recovery email
+      void emailService.sendSecurityAlertEmail({
+        toEmail: pending.currentEmail,
+        displayName: pending.displayName,
+        eventType: 'email_change_requested',
+        deviceSummary: summarizeUserAgent(req),
+        occurredAtIso: new Date().toISOString(),
+      });
+
+      sendSuccess(res, 200, { pendingEmail: pending.pendingEmail });
+    } catch (error) {
+      handleRouteError(res, error, 'verification-email-change');
+    }
+  });
+
+  router.post('/verification/email-change/confirm', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const user = await accountService.confirmEmailChangeStatus(
+        authUser.uid,
+        body.expectedNewEmail
+      );
+      sendSuccess(res, 200, user);
+    } catch (error) {
+      handleRouteError(res, error, 'verification-email-change-confirm');
+    }
+  });
+
+  router.post('/recovery/username', recoveryLimiter, async (req, res) => {
+    try {
+      const rawEmail =
+        req.body && typeof req.body === 'object' && 'recoveryEmail' in req.body
+          ? (req.body as { recoveryEmail?: unknown }).recoveryEmail
+          : undefined;
+
+      if (
+        typeof rawEmail !== 'string' ||
+        rawEmail.trim().length < 5 ||
+        rawEmail.trim().length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail.trim())
+      ) {
+        sendError(res, 400, 'INVALID_CREDENTIALS', 'Enter a valid recovery email address.');
+        return;
+      }
+
+      if (!userDirectory.isReady() || !emailService.isConfigured()) {
+        sendError(
+          res,
+          503,
+          'SERVICE_UNAVAILABLE',
+          'Account recovery requires PostgreSQL and email delivery configuration.'
+        );
+        return;
+      }
+
+      const normalizedEmail = rawEmail.trim().toLowerCase();
+      const usernames = await userDirectory.findUsernamesByRecoveryEmail(normalizedEmail);
+      if (usernames.length > 0) {
+        const publicOrigin = resolvePublicOriginFromRequest(req, config);
+        await emailService.sendUsernameRecoveryEmail({
+          toEmail: normalizedEmail,
+          usernames,
+          signInUrl: `${publicOrigin}/signin`,
+        });
+      }
+
+      // Always 202 non-enumerating
+      sendSuccess(res, 202, {
+        accepted: true,
+      });
+    } catch (error) {
+      handleRouteError(res, error, 'recovery-username');
+    }
+  });
+
+  router.post('/recovery/password-reset', recoveryLimiter, async (req, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const rawEmail = typeof body.email === 'string' ? body.email.trim() : '';
+
+      if (rawEmail.length < 3 || rawEmail.length > 254 || !rawEmail.includes('@')) {
+        sendError(res, 400, 'INVALID_CREDENTIALS', 'Enter a valid email address.');
+        return;
+      }
+
+      if (!userDirectory.isReady() || !emailService.isConfigured()) {
+        sendError(
+          res,
+          503,
+          'SERVICE_UNAVAILABLE',
+          'Password reset requires PostgreSQL and email delivery configuration.'
+        );
+        return;
+      }
+
+      const challenge = await authService.createPasswordResetChallenge(rawEmail, req);
+      if (challenge) {
+        const publicOrigin = resolvePublicOriginFromRequest(req, config);
+        const resetUrl = `${publicOrigin}/reset-password?token=${encodeURIComponent(
+          challenge.rawToken
+        )}`;
+        await emailService.sendPasswordResetEmail({
+          toEmail: challenge.toEmail,
+          displayName: challenge.displayName,
+          resetUrl,
+          expiresInMinutes: 30,
+        });
+      }
+
+      sendSuccess(res, 202, { accepted: true });
+    } catch (error) {
+      handleRouteError(res, error, 'recovery-password-reset');
+    }
+  });
+
+  router.post('/recovery/password-reset/confirm', recoveryLimiter, async (req, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const token = typeof body.token === 'string' ? body.token : '';
+      const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+      const updated = await authService.confirmPasswordReset({
+        token,
+        newPassword,
+        req,
+      });
+
+      clearSessionCookie(req, res, config);
+
+      if (emailService.isConfigured() && updated.email) {
+        void emailService.sendSecurityAlertEmail({
+          toEmail: updated.email,
+          displayName: updated.displayName,
+          eventType: 'password_changed',
+          deviceSummary: summarizeUserAgent(req),
+          occurredAtIso: new Date().toISOString(),
+        });
+      }
+
+      sendSuccess(res, 200, { reset: true });
+    } catch (error) {
+      handleRouteError(res, error, 'recovery-password-reset-confirm');
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Authenticated Account, Profile, Sessions, Security, Preferences & Privacy
+  // ---------------------------------------------------------------------------
+  router.get('/users/me', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const profile = await accountService.getProfile(authUser.uid);
+      sendSuccess(res, 200, profile);
+    } catch (error) {
+      handleRouteError(res, error, 'users-me-get');
+    }
+  });
+
+  router.patch('/users/me', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const profile = await accountService.updateProfile(
+        authUser.uid,
+        {
+          displayName: body.displayName,
+          avatarUrl: body.avatarUrl,
+        },
+        req
+      );
+      sendSuccess(res, 200, profile);
+    } catch (error) {
+      handleRouteError(res, error, 'users-me-patch');
+    }
+  });
+
+  router.get('/sessions/current/status', verifyAuthenticated, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const status = await authService.getCurrentSessionStatus(authUser.sessionId);
+      sendSuccess(res, 200, { status });
+    } catch (error) {
+      handleRouteError(res, error, 'sessions-current-status');
+    }
+  });
+
+  router.get('/devices', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const devices = await accountService.listDevices(authUser.uid, authUser.sessionId);
+      sendSuccess(res, 200, devices);
+    } catch (error) {
+      handleRouteError(res, error, 'devices-list');
+    }
+  });
+
+  router.delete('/sessions/:sessionId', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const devices = await accountService.revokeDeviceSession(
+        authUser.uid,
+        req.params.sessionId,
+        authUser.sessionId,
+        req
+      );
+      sendSuccess(res, 200, devices);
+    } catch (error) {
+      handleRouteError(res, error, 'sessions-revoke-one');
+    }
+  });
+
+  router.post('/sessions/revoke-others', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const devices = await accountService.revokeOtherSessions(
+        authUser.uid,
+        authUser.sessionId,
+        req
+      );
+      sendSuccess(res, 200, devices);
+    } catch (error) {
+      handleRouteError(res, error, 'sessions-revoke-others');
+    }
+  });
+
+  router.get('/security', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const securityState = await accountService.getSecurityState(authUser.uid);
+      sendSuccess(res, 200, securityState);
+    } catch (error) {
+      handleRouteError(res, error, 'security-get');
+    }
+  });
+
+  router.post('/security/password', verifyRecentReauthUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const securityState = await accountService.changePassword(
+        authUser.uid,
+        authUser.sessionId,
+        body.newPassword,
+        req
+      );
+
+      if (emailService.isConfigured() && authUser.email) {
+        void emailService.sendSecurityAlertEmail({
+          toEmail: authUser.email,
+          displayName: authUser.name,
+          eventType: 'password_changed',
+          deviceSummary: summarizeUserAgent(req),
+          occurredAtIso: new Date().toISOString(),
+        });
+      }
+
+      sendSuccess(res, 200, securityState);
+    } catch (error) {
+      handleRouteError(res, error, 'security-password-change');
+    }
+  });
+
+  router.post('/security/mfa/enroll', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const setup = await accountService.startMfaSetup(
+        authUser.uid,
+        authUser.opastarEmail || authUser.email
+      );
+      sendSuccess(res, 200, setup);
+    } catch (error) {
+      handleRouteError(res, error, 'security-mfa-enroll');
+    }
+  });
+
+  router.post('/security/mfa/confirm', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const securityState = await accountService.confirmMfaSetup(authUser.uid, body.code, req);
+      sendSuccess(res, 200, securityState);
+    } catch (error) {
+      handleRouteError(res, error, 'security-mfa-confirm');
+    }
+  });
+
+  router.delete('/security/mfa', verifyRecentReauthUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const securityState = await accountService.disableMfa(authUser.uid, req);
+      sendSuccess(res, 200, securityState);
+    } catch (error) {
+      handleRouteError(res, error, 'security-mfa-disable');
+    }
+  });
+
+  router.post('/security/mfa/backup-codes', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const securityState = await accountService.regenerateBackupCodes(authUser.uid, req);
+      sendSuccess(res, 200, securityState);
+    } catch (error) {
+      handleRouteError(res, error, 'security-mfa-backup-codes');
+    }
+  });
+
+  router.get('/users/me/preferences', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const prefs = await accountService.getPreferences(authUser.uid);
+      sendSuccess(res, 200, prefs);
+    } catch (error) {
+      handleRouteError(res, error, 'preferences-get');
+    }
+  });
+
+  router.patch('/users/me/preferences', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const body =
+        req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const prefs = await accountService.updatePreferences(authUser.uid, {
+        productUpdates: body.productUpdates,
+      });
+      sendSuccess(res, 200, prefs);
+    } catch (error) {
+      handleRouteError(res, error, 'preferences-patch');
+    }
+  });
+
+  router.get('/users/me/products', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const products = await accountService.listConnectedProducts(authUser.uid);
+      sendSuccess(res, 200, products);
+    } catch (error) {
+      handleRouteError(res, error, 'products-list');
+    }
+  });
+
+  router.delete('/users/me/products/:productId', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const products = await accountService.setProductConnectionStatus(
+        authUser.uid,
+        req.params.productId,
+        true,
+        req
+      );
+      sendSuccess(res, 200, products);
+    } catch (error) {
+      handleRouteError(res, error, 'products-disconnect');
+    }
+  });
+
+  router.post(
+    '/users/me/products/:productId/reconnect',
+    verifyVerifiedUser,
+    async (req, res) => {
+      try {
+        const authUser = res.locals.authUser as AuthenticatedSubject;
+        const products = await accountService.setProductConnectionStatus(
+          authUser.uid,
+          req.params.productId,
+          false,
+          req
+        );
+        sendSuccess(res, 200, products);
+      } catch (error) {
+        handleRouteError(res, error, 'products-reconnect');
+      }
+    }
+  );
+
+  router.get('/users/me/privacy', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const state = await accountService.getPrivacyState(authUser.uid);
+      sendSuccess(res, 200, state);
+    } catch (error) {
+      handleRouteError(res, error, 'privacy-get');
+    }
+  });
+
+  router.post('/users/me/privacy/export', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const state = await accountService.requestDataExport(authUser.uid);
+      sendSuccess(res, 200, state);
+    } catch (error) {
+      handleRouteError(res, error, 'privacy-export-request');
+    }
+  });
+
+  router.get('/users/me/privacy/export/status', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const state = await accountService.markDataExportReady(authUser.uid);
+      sendSuccess(res, 200, state);
+    } catch (error) {
+      handleRouteError(res, error, 'privacy-export-status');
+    }
+  });
+
+  router.post('/users/me/privacy/deletion', verifyRecentReauthUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const state = await accountService.scheduleAccountDeletion(authUser.uid, req);
+      sendSuccess(res, 200, state);
+    } catch (error) {
+      handleRouteError(res, error, 'privacy-deletion-schedule');
+    }
+  });
+
+  router.delete('/users/me/privacy/deletion', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const state = await accountService.cancelAccountDeletion(authUser.uid, req);
+      sendSuccess(res, 200, state);
+    } catch (error) {
+      handleRouteError(res, error, 'privacy-deletion-cancel');
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 404 Fallback for remaining unimplemented future endpoints (e.g. WebAuthn/OIDC Phase 3C-3D)
+  // ---------------------------------------------------------------------------
   router.use((_req, res) => {
     if (!databaseService.isConfigured()) {
       sendError(
         res,
         503,
         'SERVICE_UNAVAILABLE',
-        'PostgreSQL backend service is awaiting configuration or Phase 3 endpoint activation.'
+        'PostgreSQL backend service is awaiting configuration.'
       );
       return;
     }

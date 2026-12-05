@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MailCheck } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
+import { OtpInput } from '../../design/components/OtpInput';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
@@ -14,11 +15,15 @@ export function VerifyEmailPage() {
   const copy = contentEn.auth.verifyEmail;
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { setSignedInUser } = useAuth();
   const navState = location.state as { email?: string; opastarEmail?: string } | null;
 
   const pendingEmail = navState?.email || backend.auth.getPendingEmail();
+  const linkToken = searchParams.get('token')?.trim() ?? '';
 
+  const [otpCode, setOtpCode] = useState('');
+  const [verifyingCode, setVerifyingCode] = useState(false);
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -33,6 +38,75 @@ export function VerifyEmailPage() {
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
+  useEffect(() => {
+    if (!linkToken) return;
+    let active = true;
+    setChecking(true);
+    setError('');
+    setInfoNotice('Confirming your verification link...');
+
+    backend.verification
+      .confirmEmailVerificationToken(linkToken)
+      .then((res) => {
+        if (!active) return;
+        if (res.verified && res.hasSession && res.user) {
+          setSignedInUser(res.user);
+          navigate(res.purpose === 'email_change' ? '/account/profile' : '/account', {
+            replace: true,
+          });
+          return;
+        }
+        if (res.verified) {
+          setInfoNotice(
+            'Your email address has been verified! You can now sign in or return to your previous tab and click "I clicked the link".'
+          );
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setInfoNotice('');
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'This verification link is invalid or expired. Enter your 6-digit code or request a new email.'
+        );
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [backend, linkToken, navigate, setSignedInUser]);
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setInfoNotice('');
+
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setError('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setVerifyingCode(true);
+    try {
+      const result = await backend.verification.verifyEmailOtp(otpCode.trim());
+      if (result.verified && result.user) {
+        setSignedInUser(result.user);
+        navigate('/account', { replace: true });
+      }
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        setCooldown(err.retryAfterSeconds ?? 60);
+      }
+      setError(err instanceof Error ? err.message : 'Unable to verify code.');
+    } finally {
+      setVerifyingCode(false);
+    }
+  };
+
   const handleCheckVerified = async () => {
     setError('');
     setInfoNotice('');
@@ -46,7 +120,7 @@ export function VerifyEmailPage() {
         return;
       }
       setError(
-        'Your email is not verified yet. Open the verification link sent to your inbox, then click Continue.'
+        'Your email is not verified yet. Enter the 6-digit code or open the verification link sent to your inbox.'
       );
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
@@ -67,10 +141,13 @@ export function VerifyEmailPage() {
 
     try {
       await backend.verification.resendVerificationEmail();
-      setInfoNotice('A new verification link has been sent to your email address.');
-      setCooldown(30);
+      setInfoNotice('A new verification code and link have been sent to your email address.');
+      setCooldown(60);
     } catch (err) {
-      if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        setCooldown(err.retryAfterSeconds ?? 60);
+        setError(err.message);
+      } else if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
         setInfoNotice(err.message);
       } else {
         setError(err instanceof Error ? err.message : 'Unable to resend verification email.');
@@ -85,8 +162,8 @@ export function VerifyEmailPage() {
       title={copy.title}
       subtitle={
         pendingEmail
-          ? `We sent a verification link to ${pendingEmail}. Open the link in your inbox to activate your Opastar Account.`
-          : 'Open the verification link sent to your recovery email address to activate your Opastar Account.'
+          ? `We sent a 6-digit verification code and confirmation link to ${pendingEmail}.`
+          : 'Enter the 6-digit verification code or open the confirmation link sent to your recovery email address.'
       }
       badgeIcon={
         <span
@@ -108,31 +185,39 @@ export function VerifyEmailPage() {
           </Alert>
         )}
 
-        <div
-          style={{
-            backgroundColor: 'var(--color-surface-2)',
-            borderColor: 'var(--color-card-border)',
-          }}
-          className="rounded-[14px] border p-4 text-[14px] leading-[1.55]"
-        >
-          <p className="font-semibold mb-1">Check your inbox</p>
-          <p style={{ color: 'var(--color-text-secondary)' }}>
-            Click the confirmation link inside the email from Opastar Accounts (also check Spam or
-            Promotions), then click <strong>Continue</strong> below.
-          </p>
-        </div>
+        <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
+          <OtpInput
+            label="6-digit verification code"
+            value={otpCode}
+            onChange={(val) => {
+              setOtpCode(val);
+              if (error) setError('');
+            }}
+            autoFocus={!linkToken}
+          />
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            loading={checking}
-            onClick={handleCheckVerified}
-          >
-            Continue
-          </Button>
-        </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              loading={checking}
+              disabled={verifyingCode}
+              onClick={handleCheckVerified}
+            >
+              I clicked the link
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              loading={verifyingCode}
+              disabled={checking}
+            >
+              Verify email
+            </Button>
+          </div>
+        </form>
 
         <div
           style={{ borderColor: 'var(--color-border-subtle)' }}
@@ -145,7 +230,7 @@ export function VerifyEmailPage() {
             style={{ color: cooldown > 0 ? 'var(--color-text-secondary)' : 'var(--color-link)' }}
             className="font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
           >
-            {cooldown > 0 ? `Resend link in ${cooldown}s` : 'Resend verification link'}
+            {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend verification email'}
           </button>
 
           <Link

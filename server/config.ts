@@ -32,14 +32,19 @@ function cleanEnv(value: string | undefined): string {
   return value.trim().replace(/^(['"`])(.*)\1$/, '$2');
 }
 
-function parseAllowedOrigins(appUrl: string, rawListEnv: string): string[] {
+function parseAllowedOrigins(
+  appUrl: string,
+  rawListEnv: string,
+  extraSystemUrls: string[] = []
+): string[] {
   const origins = new Set<string>();
 
-  if (appUrl) {
+  for (const candidate of [appUrl, ...extraSystemUrls]) {
+    if (!candidate) continue;
     try {
-      origins.add(new URL(appUrl).origin);
+      origins.add(new URL(candidate).origin);
     } catch {
-      // Ignore malformed APP_URL
+      // Ignore malformed URL entries
     }
   }
 
@@ -138,7 +143,15 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   const parsedPort = Number(cleanEnv(env.PORT) || '3000');
   const port =
     Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 3000;
-  const appUrl = cleanEnv(env.APP_URL) || 'https://accounts.opastar.com';
+  const vercelProdHost = cleanEnv(env.VERCEL_PROJECT_PRODUCTION_URL);
+  const vercelPreviewHost = cleanEnv(env.VERCEL_URL);
+  const systemOrigins = [
+    vercelProdHost ? `https://${vercelProdHost}` : '',
+    vercelPreviewHost ? `https://${vercelPreviewHost}` : '',
+  ].filter(Boolean);
+
+  const appUrl =
+    cleanEnv(env.APP_URL) || systemOrigins[0] || 'https://accounts.opastar.com';
   const oidcIssuer = cleanEnv(env.OIDC_ISSUER) || appUrl;
 
   const databaseUrl = assembleDatabaseUrl(env);
@@ -192,7 +205,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     port,
     appUrl,
     oidcIssuer,
-    allowedOrigins: parseAllowedOrigins(appUrl, cleanEnv(env.ALLOWED_ORIGINS)),
+    allowedOrigins: parseAllowedOrigins(appUrl, cleanEnv(env.ALLOWED_ORIGINS), systemOrigins),
     databaseUrl,
     sessionSecret,
     otpHashSecret,
