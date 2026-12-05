@@ -1,7 +1,8 @@
 generator client {
-  provider   = "prisma-client"
-  output     = "../server/generated/prisma"
-  engineType = "client"
+  provider     = "prisma-client"
+  output       = "../server/generated/prisma"
+  engineType   = "client"
+  moduleFormat = "cjs"
 }
 
 datasource db {

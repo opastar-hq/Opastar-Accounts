@@ -12,7 +12,7 @@ import type { EmailMessage, EmailTransport } from '../services/emailTransports.t
 import { InMemoryOtpChallengeBackend, OtpSecurityStore } from '../services/otpStore.ts';
 import { computeTotpCode } from '../services/totpService.ts';
 import { resolvePublicOriginFromRequest } from '../services/userMapper.ts';
-import vercelHandler from '../../api/index.mts';
+import vercelHandler from '../../api/index.ts';
 
 interface StoredUser {
   id: string;
@@ -1140,6 +1140,6 @@ test('resolvePublicOriginFromRequest blocks host-header email link poisoning in 
   assert.equal(resolvePublicOriginFromRequest(poisonedReq, config), 'https://accounts.opastar.com');
 });
 
-test('Vercel serverless handler in api/index.mts exports a valid async HTTP handler function', () => {
+test('Vercel serverless handler in api/index.ts exports a valid async HTTP handler function', () => {
   assert.equal(typeof vercelHandler, 'function');
 });

@@ -22,8 +22,7 @@ function sendBootstrapFailure(res: ServerResponse, error: unknown): void {
 }
 
 /**
- * Vercel Serverless ESM adapter (.mts forces strict ESM mode so Prisma Client's
- * `import.meta.url` resolves cleanly) forwarding `/api/*` into the portable Express app.
+ * Vercel Serverless adapter forwarding `/api/*` into the portable Express app.
  * Self-hosted deployments continue using `server.ts` directly with zero lock-in.
  */
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
