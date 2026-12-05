@@ -1,8 +1,11 @@
 import express, { type Request, type Response, type Router } from 'express';
+import { validateRecoveryEmail } from '../../src/services/registrationValidation.ts';
 import type { ServerConfig } from '../config.ts';
 import {
   createRateLimiter,
   extractClientIp,
+  formatRetryWait,
+  MemoryRateLimitStore,
   type RateLimitStore,
 } from '../middleware/rateLimit.ts';
 import {
@@ -135,6 +138,8 @@ export function createApiV1Router(deps: {
 }): Router {
   const router = express.Router();
   const { config, databaseService, emailService, otpStore, rateLimitStore, userDirectory } = deps;
+  const activeRateLimitStore: RateLimitStore = rateLimitStore ?? new MemoryRateLimitStore();
+  const RESEND_COOLDOWN_SECONDS = 60;
 
   const authService = new AuthService({
     config,
@@ -603,7 +608,7 @@ export function createApiV1Router(deps: {
             res,
             429,
             'RATE_LIMITED',
-            `Please wait ${issued.retryAfterSeconds}s before requesting another code.`,
+            `Please wait ${formatRetryWait(issued.retryAfterSeconds)} before requesting another verification email.`,
             issued.retryAfterSeconds
           );
           return;
@@ -738,7 +743,39 @@ export function createApiV1Router(deps: {
         return;
       }
 
-      const pending = await accountService.requestEmailChange(authUser.uid, body.newEmail);
+      const rawNewEmail = typeof body.newEmail === 'string' ? body.newEmail : '';
+      const emailCheck = validateRecoveryEmail(rawNewEmail);
+      if (!emailCheck.valid || !emailCheck.normalized) {
+        sendError(
+          res,
+          400,
+          'INVALID_CREDENTIALS',
+          emailCheck.error || 'Enter a valid email address.'
+        );
+        return;
+      }
+
+      const normalizedTarget = emailCheck.normalized.toLowerCase();
+      if (!normalizedTarget.endsWith('@opastar.com')) {
+        const emailChangeCooldown = await activeRateLimitStore.consume(
+          `email_change_cooldown:${authUser.uid}:${normalizedTarget}`,
+          1,
+          RESEND_COOLDOWN_SECONDS
+        );
+        if (!emailChangeCooldown.allowed) {
+          const waitSeconds = emailChangeCooldown.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS;
+          sendError(
+            res,
+            429,
+            'RATE_LIMITED',
+            `Please wait ${formatRetryWait(waitSeconds)} before requesting another verification email.`,
+            waitSeconds
+          );
+          return;
+        }
+      }
+
+      const pending = await accountService.requestEmailChange(authUser.uid, normalizedTarget);
       const publicOrigin = resolvePublicOriginFromRequest(req, config);
       const verificationUrl = `${publicOrigin}/verify-email?token=${encodeURIComponent(
         pending.rawToken
@@ -819,6 +856,23 @@ export function createApiV1Router(deps: {
       }
 
       const normalizedEmail = rawEmail.trim().toLowerCase();
+      const usernameCooldown = await activeRateLimitStore.consume(
+        `username_recovery_cooldown:${extractClientIp(req)}:${normalizedEmail}`,
+        1,
+        RESEND_COOLDOWN_SECONDS
+      );
+      if (!usernameCooldown.allowed) {
+        const waitSeconds = usernameCooldown.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS;
+        sendError(
+          res,
+          429,
+          'RATE_LIMITED',
+          `Please wait ${formatRetryWait(waitSeconds)} before requesting another recovery email.`,
+          waitSeconds
+        );
+        return;
+      }
+
       const usernames = await userDirectory.findUsernamesByRecoveryEmail(normalizedEmail);
       if (usernames.length > 0) {
         const publicOrigin = resolvePublicOriginFromRequest(req, config);
@@ -855,6 +909,24 @@ export function createApiV1Router(deps: {
           503,
           'SERVICE_UNAVAILABLE',
           'Password reset requires PostgreSQL and email delivery configuration.'
+        );
+        return;
+      }
+
+      const normalizedResetEmail = rawEmail.toLowerCase();
+      const resetCooldown = await activeRateLimitStore.consume(
+        `password_reset_cooldown:${extractClientIp(req)}:${normalizedResetEmail}`,
+        1,
+        RESEND_COOLDOWN_SECONDS
+      );
+      if (!resetCooldown.allowed) {
+        const waitSeconds = resetCooldown.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS;
+        sendError(
+          res,
+          429,
+          'RATE_LIMITED',
+          `Please wait ${formatRetryWait(waitSeconds)} before requesting another reset link.`,
+          waitSeconds
         );
         return;
       }

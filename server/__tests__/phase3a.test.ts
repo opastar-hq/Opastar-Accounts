@@ -169,7 +169,7 @@ test('OTP store persists across instance restarts, enforces cooldown, lockout, a
   assert.equal(issued.ok, true);
   if (!issued.ok) return;
 
-  // Immediate resend hits 60s cooldown even from Instance 2
+  // Immediate resend hits 1-minute (60s) cooldown even from Instance 2
   const storeInstance2 = new OtpSecurityStore(secret, sharedBackend);
   const cooldown = await storeInstance2.issueCode(
     'uid-1',
@@ -199,7 +199,7 @@ test('OTP store persists across instance restarts, enforces cooldown, lockout, a
   );
   assert.deepEqual(locked, { ok: false, reason: 'attempts_exceeded' });
 
-  // After cooldown passes, issue new code and verify across restart, then verify single-use & expiration
+  // After 1-minute cooldown passes, issue new code and verify across restart, then verify single-use & expiration
   const tAfterCooldown = new Date(t0.getTime() + 61_000);
   const issued2 = await storeInstance2.issueCode(
     'uid-1',

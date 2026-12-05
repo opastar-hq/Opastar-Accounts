@@ -10,6 +10,7 @@ import { contentEn } from '../../content/content.en';
 import { useAuthDraft } from '../../context/AuthDraftContext';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import { ensureResendCooldown, RESEND_COOLDOWN_SECONDS } from '../../lib/resendCooldown';
 import { resolveSafeReturnPath } from '../../lib/navigationPolicy';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
 import { ServiceError } from '../../services/types';
@@ -132,7 +133,9 @@ export function SignInPage() {
         return;
       }
       if (result.requiresEmailVerification) {
-        navigate('/verify-email', { state: { email: identifier.trim().toLowerCase() } });
+        const pendingEmail = identifier.trim().toLowerCase();
+        ensureResendCooldown('verify-email', pendingEmail, RESEND_COOLDOWN_SECONDS);
+        navigate('/verify-email', { state: { email: pendingEmail } });
         return;
       }
       if (result.user) {

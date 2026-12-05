@@ -8,6 +8,7 @@ import { OtpInput } from '../../design/components/OtpInput';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import { RESEND_COOLDOWN_SECONDS, useResendCooldown } from '../../lib/resendCooldown';
 import { shouldRedirectFromVerifyEmail } from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 
@@ -27,17 +28,22 @@ export function VerifyEmailPage() {
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
 
+  const {
+    isActive: cooldownActive,
+    formattedTime,
+    startCooldown,
+    ensureStarted,
+    clearCooldown,
+  } = useResendCooldown('verify-email', pendingEmail);
+
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setInterval(() => {
-      setCooldown((prev) => (prev > 1 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [cooldown]);
+    if (!linkToken && pendingEmail) {
+      ensureStarted(RESEND_COOLDOWN_SECONDS);
+    }
+  }, [linkToken, pendingEmail, ensureStarted]);
 
   useEffect(() => {
     if (!linkToken) return;
@@ -51,6 +57,7 @@ export function VerifyEmailPage() {
       .then((res) => {
         if (!active) return;
         if (res.verified && res.hasSession && res.user) {
+          clearCooldown();
           setSignedInUser(res.user);
           navigate(res.purpose === 'email_change' ? '/account/profile' : '/account', {
             replace: true,
@@ -58,6 +65,7 @@ export function VerifyEmailPage() {
           return;
         }
         if (res.verified) {
+          clearCooldown();
           setInfoNotice(
             'Your email address has been verified! You can now sign in or return to your previous tab and click "I clicked the link".'
           );
@@ -79,7 +87,7 @@ export function VerifyEmailPage() {
     return () => {
       active = false;
     };
-  }, [backend, linkToken, navigate, setSignedInUser]);
+  }, [backend, clearCooldown, linkToken, navigate, setSignedInUser]);
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,13 +103,11 @@ export function VerifyEmailPage() {
     try {
       const result = await backend.verification.verifyEmailOtp(otpCode.trim());
       if (result.verified && result.user) {
+        clearCooldown();
         setSignedInUser(result.user);
         navigate('/account', { replace: true });
       }
     } catch (err) {
-      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
-        setCooldown(err.retryAfterSeconds ?? 60);
-      }
       setError(err instanceof Error ? err.message : 'Unable to verify code.');
     } finally {
       setVerifyingCode(false);
@@ -116,6 +122,7 @@ export function VerifyEmailPage() {
     try {
       const result = await backend.verification.checkEmailVerificationStatus();
       if (result.verified && result.user) {
+        clearCooldown();
         setSignedInUser(result.user);
         navigate('/account', { replace: true });
         return;
@@ -135,7 +142,7 @@ export function VerifyEmailPage() {
   };
 
   const handleResend = async () => {
-    if (cooldown > 0 || resending) return;
+    if (cooldownActive || resending) return;
     setError('');
     setInfoNotice('');
     setResending(true);
@@ -143,10 +150,10 @@ export function VerifyEmailPage() {
     try {
       await backend.verification.resendVerificationEmail();
       setInfoNotice('A new verification code and link have been sent to your email address.');
-      setCooldown(60);
+      startCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
-        setCooldown(err.retryAfterSeconds ?? 60);
+        startCooldown(err.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
         setError(err.message);
       } else if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
         setInfoNotice(err.message);
@@ -238,12 +245,12 @@ export function VerifyEmailPage() {
         >
           <button
             type="button"
-            disabled={cooldown > 0 || resending}
+            disabled={cooldownActive || resending}
             onClick={handleResend}
-            style={{ color: cooldown > 0 ? 'var(--color-text-secondary)' : 'var(--color-link)' }}
+            style={{ color: cooldownActive ? 'var(--color-text-secondary)' : 'var(--color-link)' }}
             className="font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
           >
-            {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend verification email'}
+            {cooldownActive ? `Resend verification email in ${formattedTime}` : 'Resend verification email'}
           </button>
 
           <Link

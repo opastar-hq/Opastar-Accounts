@@ -7,6 +7,8 @@ import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
 import { useBackend } from '../../lib/useBackend';
+import { RESEND_COOLDOWN_SECONDS, useResendCooldown } from '../../lib/resendCooldown';
+import { ServiceError } from '../../services/types';
 
 export function ForgotPasswordPage() {
   const backend = useBackend();
@@ -20,6 +22,11 @@ export function ForgotPasswordPage() {
   const [serviceNotice, setServiceNotice] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const {
+    isActive: cooldownActive,
+    formattedTime,
+    startCooldown,
+  } = useResendCooldown('password-reset', email);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,12 +41,17 @@ export function ForgotPasswordPage() {
       return;
     }
     setEmailError('');
+    if (cooldownActive) return;
 
     setSubmitting(true);
     try {
       await backend.verification.requestPasswordReset(email);
       setSubmitted(true);
+      startCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        startCooldown(err.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
+      }
       setServiceNotice(
         err instanceof Error
           ? err.message
@@ -99,8 +111,18 @@ export function ForgotPasswordPage() {
               {copy.backToSignIn}
             </Link>
 
-            <Button type="submit" variant="primary" size="lg" loading={submitting}>
-              {copy.submitButton}
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              loading={submitting}
+              disabled={cooldownActive}
+            >
+              {cooldownActive
+                ? `Resend link in ${formattedTime}`
+                : submitted
+                  ? 'Resend reset link'
+                  : copy.submitButton}
             </Button>
           </div>
         </form>

@@ -46,7 +46,7 @@ export type OtpVerifyResult =
   | { ok: false; reason: 'missing' | 'expired' | 'attempts_exceeded' | 'mismatch' };
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 1 minute
 const OTP_MAX_ATTEMPTS = 5;
 const MAX_IN_MEMORY_CHALLENGES = 10_000;
 

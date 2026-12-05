@@ -6,6 +6,8 @@ import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
 import { useBackend } from '../../lib/useBackend';
+import { RESEND_COOLDOWN_SECONDS, useResendCooldown } from '../../lib/resendCooldown';
+import { ServiceError } from '../../services/types';
 
 export function RecoverUsernamePage() {
   const backend = useBackend();
@@ -18,6 +20,11 @@ export function RecoverUsernamePage() {
   const [serviceNotice, setServiceNotice] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const {
+    isActive: cooldownActive,
+    formattedTime,
+    startCooldown,
+  } = useResendCooldown('username-recovery', recoveryEmail);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,12 +37,17 @@ export function RecoverUsernamePage() {
       return;
     }
     setError('');
+    if (cooldownActive) return;
 
     setSubmitting(true);
     try {
       await backend.auth.recoverUsername(validation.normalized ?? recoveryEmail.trim());
       setSubmitted(true);
+      startCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
+      if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
+        startCooldown(err.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
+      }
       setServiceNotice(
         err instanceof Error
           ? err.message
@@ -97,8 +109,18 @@ export function RecoverUsernamePage() {
               Back to sign in
             </Link>
 
-            <Button type="submit" variant="primary" size="md" loading={submitting}>
-              Continue
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={submitting}
+              disabled={cooldownActive}
+            >
+              {cooldownActive
+                ? `Resend email in ${formattedTime}`
+                : submitted
+                  ? 'Resend email'
+                  : 'Continue'}
             </Button>
           </div>
         </form>

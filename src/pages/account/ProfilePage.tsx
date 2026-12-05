@@ -16,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
 import { useBackend } from '../../lib/useBackend';
+import { RESEND_COOLDOWN_SECONDS, useResendCooldown } from '../../lib/resendCooldown';
 import { ServiceError } from '../../services/types';
 
 export function ProfilePage() {
@@ -40,7 +41,12 @@ export function ProfilePage() {
   const [emailInfoNotice, setEmailInfoNotice] = useState('');
   const [emailSaving, setEmailSaving] = useState(false);
   const [emailResending, setEmailResending] = useState(false);
-  const [emailCooldown, setEmailCooldown] = useState(0);
+  const {
+    isActive: emailCooldownActive,
+    formattedTime: emailCooldownFormatted,
+    startCooldown: startEmailCooldown,
+    clearCooldown: clearEmailCooldown,
+  } = useResendCooldown('email-change', newEmail);
 
   // Phone verification modal
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
@@ -66,14 +72,6 @@ export function ProfilePage() {
       active = false;
     };
   }, [backend, setSignedInUser]);
-
-  useEffect(() => {
-    if (emailCooldown <= 0) return;
-    const timer = window.setInterval(() => {
-      setEmailCooldown((prev) => (prev > 1 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [emailCooldown]);
 
   const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -127,7 +125,7 @@ export function ProfilePage() {
     try {
       const result = await backend.verification.requestEmailChange(newEmail);
       setNewEmail(result.pendingEmail);
-      setEmailCooldown(30);
+      startEmailCooldown(RESEND_COOLDOWN_SECONDS);
       setEmailStep('verify');
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'REAUTH_REQUIRED') {
@@ -136,7 +134,7 @@ export function ProfilePage() {
         return;
       }
       if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
-        setEmailCooldown(err.retryAfterSeconds ?? 60);
+        startEmailCooldown(err.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
       }
       setEmailError(err instanceof Error ? err.message : 'Unable to send verification link.');
     } finally {
@@ -145,14 +143,14 @@ export function ProfilePage() {
   };
 
   const handleResendEmailVerification = async () => {
-    if (emailCooldown > 0 || emailResending || emailSaving) return;
+    if (emailCooldownActive || emailResending || emailSaving) return;
     setEmailError('');
     setEmailInfoNotice('');
     setEmailResending(true);
     try {
       const result = await backend.verification.requestEmailChange(newEmail);
       setNewEmail(result.pendingEmail);
-      setEmailCooldown(30);
+      startEmailCooldown(RESEND_COOLDOWN_SECONDS);
       setEmailInfoNotice(
         `A new verification link has been sent to ${result.pendingEmail}. Check your Spam or Junk folder if you do not see it.`
       );
@@ -163,7 +161,7 @@ export function ProfilePage() {
         return;
       }
       if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
-        setEmailCooldown(err.retryAfterSeconds ?? 60);
+        startEmailCooldown(err.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
       }
       setEmailError(err instanceof Error ? err.message : 'Unable to resend verification email.');
     } finally {
@@ -178,15 +176,15 @@ export function ProfilePage() {
     setEmailSaving(true);
     try {
       const updated = await backend.verification.confirmEmailChange(newEmail);
+      clearEmailCooldown();
       setSignedInUser(updated);
       setEmailModalOpen(false);
       setEmailStep('input');
       setNewEmail('');
-      setEmailCooldown(0);
       showToast('Primary email updated and verified.', 'success');
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'RATE_LIMITED') {
-        setEmailCooldown(err.retryAfterSeconds ?? 60);
+        startEmailCooldown(err.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
       }
       setEmailError(err instanceof Error ? err.message : 'Email verification is not complete yet.');
     } finally {
@@ -408,7 +406,6 @@ export function ProfilePage() {
           setNewEmail('');
           setEmailError('');
           setEmailInfoNotice('');
-          setEmailCooldown(0);
           setEmailModalOpen(true);
         }}
       />
@@ -473,11 +470,11 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <button
                 type="button"
-                disabled={emailCooldown > 0 || emailResending || emailSaving}
+                disabled={emailCooldownActive || emailResending || emailSaving}
                 onClick={handleResendEmailVerification}
                 style={{
                   color:
-                    emailCooldown > 0 || emailResending
+                    emailCooldownActive || emailResending
                       ? 'var(--color-text-secondary)'
                       : 'var(--color-link)',
                 }}
@@ -485,8 +482,8 @@ export function ProfilePage() {
               >
                 {emailResending
                   ? 'Sending verification email...'
-                  : emailCooldown > 0
-                    ? `Resend verification email in ${emailCooldown}s`
+                  : emailCooldownActive
+                    ? `Resend verification email in ${emailCooldownFormatted}`
                     : 'Resend verification email'}
               </button>
 

@@ -22,6 +22,14 @@ export interface RateLimitOptions {
   windowSeconds: number;
   keyResolver: (req: Request, res: Response) => string;
   store?: RateLimitStore;
+  formatErrorMessage?: (retryAfterSeconds: number) => string;
+}
+
+export function formatRetryWait(totalSeconds: number): string {
+  const clamped = Math.max(1, Math.ceil(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 interface MemoryBucketRecord {
@@ -185,11 +193,14 @@ export function createRateLimiter(
       .then((result) => {
         if (!result.allowed) {
           const retryAfterSeconds = result.retryAfterSeconds ?? 60;
+          const message = options.formatErrorMessage
+            ? options.formatErrorMessage(retryAfterSeconds)
+            : 'Too many requests. Please wait a moment before trying again.';
           res.setHeader('Retry-After', String(retryAfterSeconds));
           res.status(429).json({
             error: {
               code: 'RATE_LIMITED',
-              message: 'Too many requests. Please wait a moment before trying again.',
+              message,
               requestId: String(res.locals.requestId ?? ''),
               retryAfterSeconds,
             },

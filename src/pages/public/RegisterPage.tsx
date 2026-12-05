@@ -7,6 +7,7 @@ import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { useBackend } from '../../lib/useBackend';
+import { RESEND_COOLDOWN_SECONDS, setResendCooldown } from '../../lib/resendCooldown';
 import { ServiceError } from '../../services/types';
 import {
   evaluateRegistrationPassword,
@@ -352,6 +353,7 @@ export function RegisterPage() {
       });
       setPassword('');
       setConfirmPassword('');
+      setResendCooldown('verify-email', result.email, RESEND_COOLDOWN_SECONDS);
       navigate('/verify-email', {
         replace: true,
         state: { email: result.email, opastarEmail: result.opastarEmail },
