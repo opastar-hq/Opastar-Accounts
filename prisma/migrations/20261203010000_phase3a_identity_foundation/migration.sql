@@ -2,59 +2,59 @@
 -- Upgrades from 20261203000000_init without destructive resets or data loss.
 
 -- 1. Create new enums and extend existing enums safely
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "EmailType" AS ENUM ('recovery_primary', 'recovery_secondary', 'contact');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "MfaMethodType" AS ENUM ('totp', 'backup_codes', 'email_otp');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "RecoveryTokenPurpose" AS ENUM ('password_reset', 'account_unlock');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "OAuthClientType" AS ENUM ('public', 'confidential');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "OAuthClientStatus" AS ENUM ('active', 'disabled', 'coming_soon');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "AppAccessStatus" AS ENUM ('active', 'suspended', 'revoked');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "ConsentStatus" AS ENUM ('active', 'revoked');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "SigningKeyStatus" AS ENUM ('active', 'verify_only', 'retired');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
-DO 6977 BEGIN
+DO $$ BEGIN
     CREATE TYPE "LoginOutcome" AS ENUM ('success', 'invalid_credentials', 'mfa_required', 'mfa_failed', 'locked', 'blocked');
 EXCEPTION
     WHEN duplicate_object THEN null;
-END 6977;
+END $$;
 
 ALTER TYPE "VerificationTokenPurpose" ADD VALUE IF NOT EXISTS 'email_add';
 
