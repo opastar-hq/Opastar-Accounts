@@ -33,7 +33,7 @@ export function listPrismaMigrationEntries(
   return entries;
 }
 
-function splitSqlFileIntoStatements(sql: string): string[] {
+export function splitSqlFileIntoStatements(sql: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inDollarQuote = false;
@@ -65,33 +65,22 @@ function splitSqlFileIntoStatements(sql: string): string[] {
   return statements;
 }
 
-function orderStatementsForExecution(statements: string[]): string[] {
-  const types: string[] = [];
-  const tables: string[] = [];
-  const indexes: string[] = [];
-  const data: string[] = [];
-  const constraints: string[] = [];
-  const others: string[] = [];
-
-  for (const stmt of statements) {
-    const upper = stmt.toUpperCase().trim();
-    if (upper.startsWith('CREATE TYPE') || upper.startsWith('ALTER TYPE')) {
-      types.push(stmt);
-    } else if (upper.startsWith('CREATE TABLE')) {
-      tables.push(stmt);
-    } else if (upper.startsWith('CREATE UNIQUE INDEX') || upper.startsWith('CREATE INDEX')) {
-      indexes.push(stmt);
-    } else if (upper.startsWith('INSERT') || upper.startsWith('UPDATE') || upper.startsWith('DELETE')) {
-      data.push(stmt);
-    } else if (upper.includes('ADD CONSTRAINT') || upper.includes('FOREIGN KEY')) {
-      constraints.push(stmt);
-    } else {
-      others.push(stmt);
+export function isIgnorableDuplicateError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: string; message?: string };
+  if (err.code === '42710') return true; // duplicate_object (type, constraint, trigger)
+  if (err.code === '42P07') return true; // duplicate_table (relation or index already exists)
+  if (err.code === '42701') return true; // duplicate_column
+  if (typeof err.message === 'string') {
+    const msg = err.message.toLowerCase();
+    if (
+      msg.includes('already exists') ||
+      msg.includes('duplicate key value violates unique constraint')
+    ) {
+      return true;
     }
   }
-
-  // Execution order to ensure UNIQUE INDEX exists before INSERT ... ON CONFLICT
-  return [...types, ...tables, ...indexes, ...data, ...constraints, ...others];
+  return false;
 }
 
 export async function ensurePrismaMigrationsTable(pool: QueryablePool): Promise<void> {
@@ -141,6 +130,17 @@ export async function applyPendingSqlMigrations(
       continue;
     }
 
+    // Clean up any previously failed/partial attempt record for this migration
+    await pool
+      .query(
+        `
+          DELETE FROM "public"."_prisma_migrations"
+          WHERE "migration_name" = $1 AND "finished_at" IS NULL;
+        `,
+        [entry.name]
+      )
+      .catch(() => {});
+
     const migrationId = crypto.randomUUID();
     await pool.query(
       `
@@ -151,9 +151,16 @@ export async function applyPendingSqlMigrations(
     );
 
     try {
-      const orderedStatements = orderStatementsForExecution(entry.sqlStatements);
-      for (const stmt of orderedStatements) {
-        await pool.query(stmt);
+      for (const stmt of entry.sqlStatements) {
+        try {
+          await pool.query(stmt);
+        } catch (stmtErr) {
+          if (isIgnorableDuplicateError(stmtErr)) {
+            // Already created in a prior partial run, safe to resume
+            continue;
+          }
+          throw stmtErr;
+        }
       }
 
       await pool.query(

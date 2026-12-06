@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import { execFileSync } from 'node:child_process';
 import { DatabaseService } from '../services/databaseService.ts';
 import {
   inspectDatabaseSchema,
@@ -24,6 +23,7 @@ async function main(): Promise<void> {
         current_user AS usr,
         has_schema_privilege(current_user, 'public', 'CREATE') AS can_create;
     `);
+
     const info = dbRes.rows[0];
     if (!info) {
       throw new Error('Unable to inspect connected PostgreSQL database.');
@@ -46,33 +46,23 @@ async function main(): Promise<void> {
     console.log(
       `[db:clean-setup] Confirmed target database "${info.db_name}" as role "${info.usr}".`
     );
-    console.log('[db:clean-setup] Resetting ONLY schema "public" (preserving database/project/branch)...');
 
+    console.log('[db:clean-setup] Resetting ONLY schema "public" (preserving database/project/branch)...');
     await pool.query('DROP SCHEMA IF EXISTS "public" CASCADE;');
     await pool.query('CREATE SCHEMA "public";');
     await pool.query('GRANT USAGE, CREATE ON SCHEMA "public" TO CURRENT_USER;');
     await db.disconnect();
 
-    console.log('[db:clean-setup] Running `npx prisma migrate deploy`...');
+    console.log('[db:clean-setup] Applying Prisma SQL migrations via portable runner...');
+    const runnerDb = new DatabaseService(databaseUrl);
+    const runnerPool = runnerDb.getPool();
     try {
-      execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
-        stdio: 'inherit',
-        env: process.env,
-      });
-    } catch {
-      console.warn(
-        '[db:clean-setup] Prisma CLI schema-engine unavailable on this OS; falling back to portable Node/pg SQL migration runner...'
+      const sqlResult = await applyPendingSqlMigrations(runnerPool);
+      console.log(
+        `[db:clean-setup] Applied migrations (${sqlResult.applied.length}): ${sqlResult.applied.join(', ')}`
       );
-      const fallbackDb = new DatabaseService(databaseUrl);
-      const fallbackPool = fallbackDb.getPool();
-      try {
-        const sqlResult = await applyPendingSqlMigrations(fallbackPool);
-        console.log(
-          `[db:clean-setup] Applied via portable SQL runner (${sqlResult.applied.length}): ${sqlResult.applied.join(', ')}`
-        );
-      } finally {
-        await fallbackDb.disconnect().catch(() => {});
-      }
+    } finally {
+      await runnerDb.disconnect().catch(() => {});
     }
 
     const verifyDb = new DatabaseService(databaseUrl);

@@ -2,15 +2,59 @@
 -- Upgrades from 20261203000000_init without destructive resets or data loss.
 
 -- 1. Create new enums and extend existing enums safely
-CREATE TYPE "EmailType" AS ENUM ('recovery_primary', 'recovery_secondary', 'contact');
-CREATE TYPE "MfaMethodType" AS ENUM ('totp', 'backup_codes', 'email_otp');
-CREATE TYPE "RecoveryTokenPurpose" AS ENUM ('password_reset', 'account_unlock');
-CREATE TYPE "OAuthClientType" AS ENUM ('public', 'confidential');
-CREATE TYPE "OAuthClientStatus" AS ENUM ('active', 'disabled', 'coming_soon');
-CREATE TYPE "AppAccessStatus" AS ENUM ('active', 'suspended', 'revoked');
-CREATE TYPE "ConsentStatus" AS ENUM ('active', 'revoked');
-CREATE TYPE "SigningKeyStatus" AS ENUM ('active', 'verify_only', 'retired');
-CREATE TYPE "LoginOutcome" AS ENUM ('success', 'invalid_credentials', 'mfa_required', 'mfa_failed', 'locked', 'blocked');
+DO 6977 BEGIN
+    CREATE TYPE "EmailType" AS ENUM ('recovery_primary', 'recovery_secondary', 'contact');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "MfaMethodType" AS ENUM ('totp', 'backup_codes', 'email_otp');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "RecoveryTokenPurpose" AS ENUM ('password_reset', 'account_unlock');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "OAuthClientType" AS ENUM ('public', 'confidential');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "OAuthClientStatus" AS ENUM ('active', 'disabled', 'coming_soon');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "AppAccessStatus" AS ENUM ('active', 'suspended', 'revoked');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "ConsentStatus" AS ENUM ('active', 'revoked');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "SigningKeyStatus" AS ENUM ('active', 'verify_only', 'retired');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
+
+DO 6977 BEGIN
+    CREATE TYPE "LoginOutcome" AS ENUM ('success', 'invalid_credentials', 'mfa_required', 'mfa_failed', 'locked', 'blocked');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END 6977;
 
 ALTER TYPE "VerificationTokenPurpose" ADD VALUE IF NOT EXISTS 'email_add';
 
@@ -279,8 +323,11 @@ SELECT
     "verified_at",
     "created_at",
     CURRENT_TIMESTAMP
-FROM "recovery_emails"
-ON CONFLICT ((LOWER("email"))) DO NOTHING;
+FROM "recovery_emails" re
+WHERE NOT EXISTS (
+    SELECT 1 FROM "user_emails" ue WHERE ue."id" = re."id" OR LOWER(ue."email") = LOWER(re."email")
+)
+ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "user_emails" (
     "id",
@@ -325,8 +372,11 @@ SELECT
     "expires_at",
     "consumed_at",
     "created_at"
-FROM "email_verification_tokens"
-ON CONFLICT ("token_hash") DO NOTHING;
+FROM "email_verification_tokens" evt
+WHERE NOT EXISTS (
+    SELECT 1 FROM "verification_tokens" vt WHERE vt."id" = evt."id" OR vt."token_hash" = evt."token_hash"
+)
+ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "recovery_tokens" (
     "id",
@@ -347,8 +397,11 @@ SELECT
     "expires_at",
     "consumed_at",
     "created_at"
-FROM "password_recovery_tokens"
-ON CONFLICT ("token_hash") DO NOTHING;
+FROM "password_recovery_tokens" prt
+WHERE NOT EXISTS (
+    SELECT 1 FROM "recovery_tokens" rt WHERE rt."id" = prt."id" OR rt."token_hash" = prt."token_hash"
+)
+ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "mfa_methods" (
     "id",
@@ -373,9 +426,12 @@ SELECT
     CASE WHEN "mfa_enabled" THEN CURRENT_TIMESTAMP ELSE NULL END,
     CURRENT_TIMESTAMP,
     "updated_at"
-FROM "user_security_settings"
-WHERE "mfa_enabled" = true OR "totp_secret_encrypted" IS NOT NULL
-ON CONFLICT ("user_id", "method_type") DO NOTHING;
+FROM "user_security_settings" uss
+WHERE (uss."mfa_enabled" = true OR uss."totp_secret_encrypted" IS NOT NULL)
+  AND NOT EXISTS (
+    SELECT 1 FROM "mfa_methods" mm WHERE mm."id" = uss."user_id" OR (mm."user_id" = uss."user_id" AND mm."method_type" = 'totp')
+)
+ON CONFLICT ("id") DO NOTHING;
 
 -- Migrate existing sessions into devices + device_id link
 ALTER TABLE "sessions"
@@ -408,8 +464,11 @@ SELECT
     CASE WHEN "remember_device" THEN "expires_at" ELSE NULL END,
     "created_at",
     "last_active_at"
-FROM "sessions"
-ON CONFLICT ("user_id", "device_fingerprint_hash") DO NOTHING;
+FROM "sessions" s
+WHERE NOT EXISTS (
+    SELECT 1 FROM "devices" d WHERE d."id" = s."id" OR (d."user_id" = s."user_id" AND d."device_fingerprint_hash" = s."token_hash")
+)
+ON CONFLICT ("id") DO NOTHING;
 
 UPDATE "sessions" s
 SET "device_id" = d."id"
@@ -453,7 +512,10 @@ SELECT DISTINCT ON (ca."app_id")
     COALESCE(NULLIF(ca."scopes", ARRAY[]::TEXT[]), ARRAY['openid', 'profile', 'email']::TEXT[]),
     'active'::"OAuthClientStatus"
 FROM "connected_apps" ca
-ON CONFLICT ("client_id") DO NOTHING;
+WHERE NOT EXISTS (
+    SELECT 1 FROM "oauth_clients" oc WHERE oc."id" = ca."id" OR oc."client_id" = ca."app_id"
+)
+ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "user_app_access" (
     "id",
@@ -470,7 +532,10 @@ SELECT
     ca."last_used_at"
 FROM "connected_apps" ca
 JOIN "oauth_clients" oc ON oc."client_id" = ca."app_id"
-ON CONFLICT ("user_id", "client_id") DO NOTHING;
+WHERE NOT EXISTS (
+    SELECT 1 FROM "user_app_access" uaa WHERE uaa."id" = ca."id" OR (uaa."user_id" = ca."user_id" AND uaa."client_id" = oc."id")
+)
+ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "user_consents" (
     "id",
@@ -493,7 +558,10 @@ SELECT
     ca."revoked_at"
 FROM "connected_apps" ca
 JOIN "oauth_clients" oc ON oc."client_id" = ca."app_id"
-ON CONFLICT ("user_id", "client_id") DO NOTHING;
+WHERE NOT EXISTS (
+    SELECT 1 FROM "user_consents" uc WHERE uc."id" = ca."id" OR (uc."user_id" = ca."user_id" AND uc."client_id" = oc."id")
+)
+ON CONFLICT ("id") DO NOTHING;
 
 -- 4. Update existing tables to finalize data minimization & normalization
 UPDATE "users" SET "opastar_email" = LOWER("opastar_email");
