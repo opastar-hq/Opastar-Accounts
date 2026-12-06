@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyPendingSqlMigrations,
+  listPrismaMigrationEntries,
+} from '../scripts/migrateSqlCore.ts';
+import {
   EXPECTED_CHECK_CONSTRAINTS,
   EXPECTED_CUSTOM_INDEXES,
   EXPECTED_ENUMS,
@@ -181,4 +185,68 @@ test('inspectDatabaseSchema fails when _prisma_migrations, CHECK constraints, or
   assert.ok(report.issues.some((i) => i.includes('chk_oauth_clients_public_requires_pkce')));
   assert.ok(report.issues.some((i) => i.includes('trg_users_require_demographics_on_new_rows')));
   assert.ok(report.issues.some((i) => i.includes('nullable')));
+});
+
+test('listPrismaMigrationEntries reads all 4 ordered SQL migrations with SHA-256 checksums', () => {
+  const entries = listPrismaMigrationEntries();
+  assert.deepEqual(
+    entries.map((e) => e.name),
+    [...EXPECTED_MIGRATIONS]
+  );
+  for (const entry of entries) {
+    assert.match(entry.checksum, /^[0-9a-f]{64}$/);
+    assert.ok(entry.sql.length > 100);
+  }
+});
+
+test('applyPendingSqlMigrations executes only unapplied SQL migrations in order and records them', async () => {
+  const executedSqlStatements: string[] = [];
+  const rows: Array<{
+    id: string;
+    migration_name: string;
+    finished_at: string | null;
+    rolled_back_at: string | null;
+  }> = [
+    {
+      id: 'existing-1',
+      migration_name: EXPECTED_MIGRATIONS[0],
+      finished_at: '2026-12-06T00:00:00Z',
+      rolled_back_at: null,
+    },
+  ];
+
+  const mockPool: QueryablePool = {
+    async query<T = Record<string, unknown>>(
+      text: string,
+      params?: unknown[]
+    ): Promise<{ rows: T[] }> {
+      if (text.includes('CREATE TABLE IF NOT EXISTS "public"."_prisma_migrations"')) {
+        return { rows: [] };
+      }
+      if (text.includes('FROM "public"."_prisma_migrations"')) {
+        return { rows: rows as unknown as T[] };
+      }
+      if (text.includes('INSERT INTO "public"."_prisma_migrations"')) {
+        rows.push({
+          id: String(params?.[0] ?? ''),
+          migration_name: String(params?.[2] ?? ''),
+          finished_at: null,
+          rolled_back_at: null,
+        });
+        return { rows: [] };
+      }
+      if (text.includes('UPDATE "public"."_prisma_migrations"') && text.includes('finished_at')) {
+        const target = rows.find((r) => r.id === String(params?.[0] ?? ''));
+        if (target) target.finished_at = new Date().toISOString();
+        return { rows: [] };
+      }
+      executedSqlStatements.push(text);
+      return { rows: [] };
+    },
+  };
+
+  const result = await applyPendingSqlMigrations(mockPool);
+  assert.deepEqual(result.skipped, [EXPECTED_MIGRATIONS[0]]);
+  assert.deepEqual(result.applied, [...EXPECTED_MIGRATIONS.slice(1)]);
+  assert.equal(executedSqlStatements.length, 3);
 });

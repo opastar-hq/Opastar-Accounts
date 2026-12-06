@@ -5,6 +5,7 @@ import {
   inspectDatabaseSchema,
   validateCleanResetGuardrails,
 } from './dbVerificationCore.ts';
+import { applyPendingSqlMigrations } from './migrateSqlCore.ts';
 
 async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
@@ -53,10 +54,26 @@ async function main(): Promise<void> {
     await db.disconnect();
 
     console.log('[db:clean-setup] Running `npx prisma migrate deploy`...');
-    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
-      stdio: 'inherit',
-      env: process.env,
-    });
+    try {
+      execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+        stdio: 'inherit',
+        env: process.env,
+      });
+    } catch {
+      console.warn(
+        '[db:clean-setup] Prisma CLI schema-engine unavailable on this OS; falling back to portable Node/pg SQL migration runner...'
+      );
+      const fallbackDb = new DatabaseService(databaseUrl);
+      const fallbackPool = fallbackDb.getPool();
+      try {
+        const sqlResult = await applyPendingSqlMigrations(fallbackPool);
+        console.log(
+          `[db:clean-setup] Applied via portable SQL runner (${sqlResult.applied.length}): ${sqlResult.applied.join(', ')}`
+        );
+      } finally {
+        await fallbackDb.disconnect().catch(() => {});
+      }
+    }
 
     const verifyDb = new DatabaseService(databaseUrl);
     const verifyPool = verifyDb.getPool();

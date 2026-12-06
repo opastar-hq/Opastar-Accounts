@@ -19,6 +19,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:migrate-sql": "tsx server/scripts/applySqlMigrations.ts",
     "db:verify": "tsx server/scripts/verifyDatabaseSchema.ts",
     "db:clean-setup": "tsx server/scripts/cleanSetupOpastarDb.ts",
     "db:studio": "prisma studio",
