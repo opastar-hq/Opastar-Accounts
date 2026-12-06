@@ -38,7 +38,7 @@ This guide defines the authoritative environment variables, cryptographic secret
 2. **Exact Purpose:** Primary PostgreSQL connection URI used by `DatabaseService` (`pg.Pool` + `@prisma/adapter-pg`) and Prisma CLI (`prisma.config.ts`) for all identity, session, MFA, OAuth/OIDC, and Developer Console tables.
 3. **Required vs Optional:** **Required** (`server/config.ts` aborts startup in `production` if missing).
 4. **Format / Example:**
-   `postgresql://<db_user>:<db_password>@<neon_host>/<db_name>?sslmode=verify-full`
+   `psql://username:password@hostname:port/dbname?sslmode=verify-full`
    *(Note: `DatabaseService` automatically normalizes `sslmode=require`/`prefer`/`verify-ca` to `verify-full` and caps serverless pool connections at `max: 5` on Vercel.)*
 5. **Neon Pooled vs Direct Note:** `prisma.config.ts` reads `DATABASE_URL` directly (there is **no** separate `DIRECT_URL` variable configured in `prisma.config.ts`). For **Vercel serverless runtime**, Neon's pooled (`-pooler`) or standard TLS URL works cleanly. When running **`npx prisma migrate deploy`** or **`npm run db:clean-setup`** from a workstation/CI runner, use Neon's **direct (non-pooler)** connection string in `DATABASE_URL` so PostgreSQL advisory locks used by Prisma migrations never hit PgBouncer transaction-pooling limits.
 6. **Where to Obtain:** Neon Console -> Select **Opastar Accounts** project & production branch -> **Connection Details**.
