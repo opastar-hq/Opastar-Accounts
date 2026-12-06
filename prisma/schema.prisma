@@ -153,6 +153,8 @@ model User {
   securityAuditLogs  SecurityAuditLog[]
   loginHistory       LoginHistory[]
   securitySettings   UserSecuritySetting?
+  developerOwner     DeveloperOwner?
+  developerAuditLogs DeveloperAuditLog[]
 
   @@index([status])
   @@index([deletedAt])
@@ -376,6 +378,7 @@ model OAuthClient {
   authorizationCodes OAuthAuthorizationCode[]
   refreshTokens      OAuthRefreshToken[]
   loginHistory       LoginHistory[]
+  credentials        OAuthClientCredential[]
 
   @@index([status])
   @@map("oauth_clients")
@@ -535,3 +538,50 @@ model UserSecuritySetting {
 
   @@map("user_security_settings")
 }
+
+model DeveloperOwner {
+  userId    String   @id @map("user_id") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+  grantedBy String?  @map("granted_by") @db.VarChar(128)
+  notes     String?  @db.VarChar(255)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("developer_owners")
+}
+
+model OAuthClientCredential {
+  id            String    @id @default(uuid()) @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  keyId         String    @unique @map("key_id") @db.VarChar(64)
+  secretHash    String    @map("secret_hash") @db.Text
+  label         String?   @db.VarChar(120)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason") @db.VarChar(120)
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, revokedAt])
+  @@map("oauth_client_credentials")
+}
+
+model DeveloperAuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(100)
+  targetClientId String?  @map("target_client_id") @db.VarChar(64)
+  ipAddress      String?  @map("ip_address") @db.VarChar(64)
+  userAgent      String?  @map("user_agent") @db.VarChar(512)
+  details        Json?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Cascade)
+
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([targetClientId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("developer_audit_logs")
+}
+

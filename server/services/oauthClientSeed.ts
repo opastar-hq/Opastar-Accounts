@@ -160,38 +160,35 @@ export async function seedOAuthClients(params: {
       }
     }
 
-    await prisma.oAuthClient.upsert({
+    const existing = await prisma.oAuthClient.findUnique({
       where: { clientId: seed.clientId },
-      create: {
-        clientId: seed.clientId,
-        clientType: seed.clientType,
-        clientSecretHash,
-        name: seed.name,
-        domain: seed.domain,
-        href: seed.href,
-        description: seed.description,
-        isFirstParty: seed.isFirstParty,
-        requirePkce: seed.requirePkce,
-        redirectUris: seed.redirectUris,
-        postLogoutRedirectUris: seed.postLogoutRedirectUris,
-        allowedScopes: seed.allowedScopes,
-        status: seed.status,
-      },
-      update: {
-        clientType: seed.clientType,
-        ...(clientSecretHash !== null ? { clientSecretHash } : {}),
-        name: seed.name,
-        domain: seed.domain,
-        href: seed.href,
-        description: seed.description,
-        isFirstParty: seed.isFirstParty,
-        requirePkce: seed.requirePkce,
-        redirectUris: seed.redirectUris,
-        postLogoutRedirectUris: seed.postLogoutRedirectUris,
-        allowedScopes: seed.allowedScopes,
-        status: seed.status,
-      },
     });
+
+    if (!existing) {
+      await prisma.oAuthClient.create({
+        data: {
+          clientId: seed.clientId,
+          clientType: seed.clientType,
+          clientSecretHash,
+          name: seed.name,
+          domain: seed.domain,
+          href: seed.href,
+          description: seed.description,
+          isFirstParty: seed.isFirstParty,
+          requirePkce: seed.requirePkce,
+          redirectUris: seed.redirectUris,
+          postLogoutRedirectUris: seed.postLogoutRedirectUris,
+          allowedScopes: seed.allowedScopes,
+          status: seed.status,
+        },
+      });
+    } else if (clientSecretHash !== null && !existing.clientSecretHash) {
+      // Safely populate initial hash only if client had no secret hash and secret was explicitly provided
+      await prisma.oAuthClient.update({
+        where: { clientId: seed.clientId },
+        data: { clientSecretHash },
+      });
+    }
 
     upserted.push(seed.clientId);
   }

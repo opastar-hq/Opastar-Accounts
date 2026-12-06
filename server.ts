@@ -20,7 +20,11 @@ async function startServer(): Promise<void> {
 
     app.use(express.static(distDir, { index: false }));
     app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/')) {
+      if (
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/oauth/') ||
+        req.path === '/.well-known/openid-configuration'
+      ) {
         next();
         return;
       }
@@ -28,7 +32,12 @@ async function startServer(): Promise<void> {
         res.status(503).send('Production build not found. Run npm run build first.');
         return;
       }
-      if (req.path === '/account' || req.path.startsWith('/account/')) {
+      if (
+        req.path === '/account' ||
+        req.path.startsWith('/account/') ||
+        req.path === '/developer' ||
+        req.path.startsWith('/developer/')
+      ) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');

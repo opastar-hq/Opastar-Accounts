@@ -417,7 +417,10 @@ export const ModelName = {
   OidcSigningKey: 'OidcSigningKey',
   SecurityAuditLog: 'SecurityAuditLog',
   LoginHistory: 'LoginHistory',
-  UserSecuritySetting: 'UserSecuritySetting'
+  UserSecuritySetting: 'UserSecuritySetting',
+  DeveloperOwner: 'DeveloperOwner',
+  OAuthClientCredential: 'OAuthClientCredential',
+  DeveloperAuditLog: 'DeveloperAuditLog'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -433,7 +436,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "username" | "userEmail" | "passwordCredential" | "device" | "session" | "mfaMethod" | "passkey" | "verificationToken" | "recoveryToken" | "otpChallenge" | "rateLimitBucket" | "oAuthClient" | "userAppAccess" | "userConsent" | "oAuthAuthorizationCode" | "oAuthRefreshToken" | "oidcSigningKey" | "securityAuditLog" | "loginHistory" | "userSecuritySetting"
+    modelProps: "user" | "username" | "userEmail" | "passwordCredential" | "device" | "session" | "mfaMethod" | "passkey" | "verificationToken" | "recoveryToken" | "otpChallenge" | "rateLimitBucket" | "oAuthClient" | "userAppAccess" | "userConsent" | "oAuthAuthorizationCode" | "oAuthRefreshToken" | "oidcSigningKey" | "securityAuditLog" | "loginHistory" | "userSecuritySetting" | "developerOwner" | "oAuthClientCredential" | "developerAuditLog"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1991,6 +1994,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    DeveloperOwner: {
+      payload: Prisma.$DeveloperOwnerPayload<ExtArgs>
+      fields: Prisma.DeveloperOwnerFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DeveloperOwnerFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DeveloperOwnerFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>
+        }
+        findFirst: {
+          args: Prisma.DeveloperOwnerFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DeveloperOwnerFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>
+        }
+        findMany: {
+          args: Prisma.DeveloperOwnerFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>[]
+        }
+        create: {
+          args: Prisma.DeveloperOwnerCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>
+        }
+        createMany: {
+          args: Prisma.DeveloperOwnerCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DeveloperOwnerCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>[]
+        }
+        delete: {
+          args: Prisma.DeveloperOwnerDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>
+        }
+        update: {
+          args: Prisma.DeveloperOwnerUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>
+        }
+        deleteMany: {
+          args: Prisma.DeveloperOwnerDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DeveloperOwnerUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DeveloperOwnerUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>[]
+        }
+        upsert: {
+          args: Prisma.DeveloperOwnerUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperOwnerPayload>
+        }
+        aggregate: {
+          args: Prisma.DeveloperOwnerAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDeveloperOwner>
+        }
+        groupBy: {
+          args: Prisma.DeveloperOwnerGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DeveloperOwnerGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DeveloperOwnerCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DeveloperOwnerCountAggregateOutputType> | number
+        }
+      }
+    }
+    OAuthClientCredential: {
+      payload: Prisma.$OAuthClientCredentialPayload<ExtArgs>
+      fields: Prisma.OAuthClientCredentialFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.OAuthClientCredentialFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.OAuthClientCredentialFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>
+        }
+        findFirst: {
+          args: Prisma.OAuthClientCredentialFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.OAuthClientCredentialFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>
+        }
+        findMany: {
+          args: Prisma.OAuthClientCredentialFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>[]
+        }
+        create: {
+          args: Prisma.OAuthClientCredentialCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>
+        }
+        createMany: {
+          args: Prisma.OAuthClientCredentialCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.OAuthClientCredentialCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>[]
+        }
+        delete: {
+          args: Prisma.OAuthClientCredentialDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>
+        }
+        update: {
+          args: Prisma.OAuthClientCredentialUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>
+        }
+        deleteMany: {
+          args: Prisma.OAuthClientCredentialDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.OAuthClientCredentialUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.OAuthClientCredentialUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>[]
+        }
+        upsert: {
+          args: Prisma.OAuthClientCredentialUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OAuthClientCredentialPayload>
+        }
+        aggregate: {
+          args: Prisma.OAuthClientCredentialAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateOAuthClientCredential>
+        }
+        groupBy: {
+          args: Prisma.OAuthClientCredentialGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OAuthClientCredentialGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.OAuthClientCredentialCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OAuthClientCredentialCountAggregateOutputType> | number
+        }
+      }
+    }
+    DeveloperAuditLog: {
+      payload: Prisma.$DeveloperAuditLogPayload<ExtArgs>
+      fields: Prisma.DeveloperAuditLogFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DeveloperAuditLogFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DeveloperAuditLogFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>
+        }
+        findFirst: {
+          args: Prisma.DeveloperAuditLogFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DeveloperAuditLogFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>
+        }
+        findMany: {
+          args: Prisma.DeveloperAuditLogFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>[]
+        }
+        create: {
+          args: Prisma.DeveloperAuditLogCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>
+        }
+        createMany: {
+          args: Prisma.DeveloperAuditLogCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DeveloperAuditLogCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>[]
+        }
+        delete: {
+          args: Prisma.DeveloperAuditLogDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>
+        }
+        update: {
+          args: Prisma.DeveloperAuditLogUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>
+        }
+        deleteMany: {
+          args: Prisma.DeveloperAuditLogDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DeveloperAuditLogUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DeveloperAuditLogUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>[]
+        }
+        upsert: {
+          args: Prisma.DeveloperAuditLogUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeveloperAuditLogPayload>
+        }
+        aggregate: {
+          args: Prisma.DeveloperAuditLogAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDeveloperAuditLog>
+        }
+        groupBy: {
+          args: Prisma.DeveloperAuditLogGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DeveloperAuditLogGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DeveloperAuditLogCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DeveloperAuditLogCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2367,6 +2592,45 @@ export const UserSecuritySettingScalarFieldEnum = {
 } as const
 
 export type UserSecuritySettingScalarFieldEnum = (typeof UserSecuritySettingScalarFieldEnum)[keyof typeof UserSecuritySettingScalarFieldEnum]
+
+
+export const DeveloperOwnerScalarFieldEnum = {
+  userId: 'userId',
+  grantedAt: 'grantedAt',
+  grantedBy: 'grantedBy',
+  notes: 'notes'
+} as const
+
+export type DeveloperOwnerScalarFieldEnum = (typeof DeveloperOwnerScalarFieldEnum)[keyof typeof DeveloperOwnerScalarFieldEnum]
+
+
+export const OAuthClientCredentialScalarFieldEnum = {
+  id: 'id',
+  clientId: 'clientId',
+  keyId: 'keyId',
+  secretHash: 'secretHash',
+  label: 'label',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt',
+  revokedReason: 'revokedReason'
+} as const
+
+export type OAuthClientCredentialScalarFieldEnum = (typeof OAuthClientCredentialScalarFieldEnum)[keyof typeof OAuthClientCredentialScalarFieldEnum]
+
+
+export const DeveloperAuditLogScalarFieldEnum = {
+  id: 'id',
+  actorUserId: 'actorUserId',
+  action: 'action',
+  targetClientId: 'targetClientId',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent',
+  details: 'details',
+  createdAt: 'createdAt'
+} as const
+
+export type DeveloperAuditLogScalarFieldEnum = (typeof DeveloperAuditLogScalarFieldEnum)[keyof typeof DeveloperAuditLogScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -2937,6 +3201,9 @@ export type GlobalOmitConfig = {
   securityAuditLog?: Prisma.SecurityAuditLogOmit
   loginHistory?: Prisma.LoginHistoryOmit
   userSecuritySetting?: Prisma.UserSecuritySettingOmit
+  developerOwner?: Prisma.DeveloperOwnerOmit
+  oAuthClientCredential?: Prisma.OAuthClientCredentialOmit
+  developerAuditLog?: Prisma.DeveloperAuditLogOmit
 }
 
 /* Types for Logging */

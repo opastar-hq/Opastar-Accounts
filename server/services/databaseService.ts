@@ -53,7 +53,7 @@ export class DatabaseService {
     return Boolean(this.connectionString);
   }
 
-  getClient(): PrismaClient {
+  getPool(): pg.Pool {
     if (!this.connectionString) {
       throw new Error(
         'PostgreSQL DATABASE_URL is not configured. Configure DATABASE_URL to connect.'
@@ -74,8 +74,14 @@ export class DatabaseService {
       });
     }
 
+    return this.pool;
+  }
+
+  getClient(): PrismaClient {
+    const pool = this.getPool();
+
     if (!this.prisma) {
-      const adapter = new PrismaPg(this.pool);
+      const adapter = new PrismaPg(pool);
       this.prisma = new PrismaClient({
         adapter,
         log:

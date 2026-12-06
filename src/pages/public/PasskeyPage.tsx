@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Fingerprint } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
+import { extractRawReturnPath } from '../../lib/navigationPolicy';
 
 export function PasskeyPage() {
+  const location = useLocation();
   const copy = contentEn.auth.passkey;
   const [notice, setNotice] = useState('');
+  const rawFrom = extractRawReturnPath(location);
 
   const handlePasskeyContinue = () => {
     setNotice(
@@ -56,6 +59,7 @@ export function PasskeyPage() {
           <Link
             to="/signin"
             replace
+            state={rawFrom ? { from: rawFrom } : undefined}
             style={{ color: 'var(--color-link)' }}
             className="text-[14px] font-semibold hover:underline px-1 py-2"
           >

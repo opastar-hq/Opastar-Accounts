@@ -9,7 +9,11 @@ import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
-import { resolveSafeReturnPath } from '../../lib/navigationPolicy';
+import {
+  extractRawReturnPath,
+  extractSafeReturnPath,
+  isServerOAuthNavigationPath,
+} from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 
 export function MfaPage() {
@@ -45,14 +49,19 @@ export function MfaPage() {
     try {
       const verified = await backend.auth.verifyMfaChallenge(code, useBackup);
       setSignedInUser(verified.user);
-      const returnTo = resolveSafeReturnPath(
-        (location.state as { from?: string } | null)?.from,
-        '/account'
-      );
-      navigate(returnTo, { replace: true });
+      const returnTo = extractSafeReturnPath(location, '/account');
+      if (isServerOAuthNavigationPath(returnTo)) {
+        window.location.assign(returnTo);
+      } else {
+        navigate(returnTo, { replace: true });
+      }
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'REAUTH_REQUIRED') {
-        navigate('/signin', { replace: true });
+        const rawFrom = extractRawReturnPath(location);
+        navigate('/signin', {
+          replace: true,
+          state: rawFrom ? { from: rawFrom } : undefined,
+        });
         return;
       }
       if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
@@ -143,6 +152,11 @@ export function MfaPage() {
           <Link
             to="/signin"
             replace
+            state={
+              extractRawReturnPath(location)
+                ? { from: extractRawReturnPath(location) }
+                : undefined
+            }
             style={{ color: 'var(--color-link)' }}
             className="font-semibold hover:underline"
           >

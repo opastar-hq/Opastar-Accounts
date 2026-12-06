@@ -18,8 +18,11 @@ import {
 } from './middleware/securityHeaders.ts';
 import { PostgresUserDirectory, type UserDirectoryPort } from './ports/userDirectory.ts';
 import { createApiV1Router } from './routes/apiV1.ts';
+import { createOAuthRouter } from './routes/oauth.ts';
 import { DatabaseService } from './services/databaseService.ts';
+import { DeveloperService } from './services/developerService.ts';
 import { EmailService } from './services/emailService.ts';
+import { OidcService } from './services/oidcService.ts';
 import {
   InMemoryOtpChallengeBackend,
   OtpSecurityStore,
@@ -65,6 +68,11 @@ export function createOpastarApp(overrides?: {
       ? new PostgresRateLimitStore(databaseService)
       : new MemoryRateLimitStore());
   const userDirectory = overrides?.userDirectory ?? new PostgresUserDirectory(databaseService);
+  const developerService = new DeveloperService(
+    databaseService,
+    config.nodeEnv !== 'production'
+  );
+  const oidcService = new OidcService(config, databaseService, developerService);
 
   app.use('/api/v1', apiOriginMiddleware(config));
   app.use('/api/v1', cookieParser());
@@ -78,11 +86,38 @@ export function createOpastarApp(overrides?: {
       otpStore,
       rateLimitStore,
       userDirectory,
+      oidcService,
     })
   );
 
-  // Catch malformed JSON payloads on API routes cleanly without leaking stack traces
+  app.use('/oauth', cookieParser());
+  app.use('/oauth', express.urlencoded({ extended: false, limit: '64kb' }));
+  app.use('/oauth', express.json({ limit: '64kb' }));
+  app.use(
+    createOAuthRouter({
+      config,
+      oidcService,
+      rateLimitStore,
+    })
+  );
+
+  // Catch malformed JSON/form payloads on API and OAuth routes cleanly without leaking stack traces
   app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/oauth/')) {
+      if (err instanceof SyntaxError) {
+        res.status(400).json({
+          error: 'invalid_request',
+          error_description: 'Malformed request body.',
+        });
+        return;
+      }
+      res.status(500).json({
+        error: 'server_error',
+        error_description: 'An unexpected OAuth server error occurred.',
+      });
+      return;
+    }
+
     if (req.path.startsWith('/api/')) {
       const requestId = String(res.locals.requestId ?? '');
       if (err instanceof SyntaxError) {

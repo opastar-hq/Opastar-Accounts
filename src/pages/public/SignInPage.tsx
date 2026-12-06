@@ -11,7 +11,11 @@ import { useAuthDraft } from '../../context/AuthDraftContext';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
 import { ensureResendCooldown, RESEND_COOLDOWN_SECONDS } from '../../lib/resendCooldown';
-import { resolveSafeReturnPath } from '../../lib/navigationPolicy';
+import {
+  extractRawReturnPath,
+  extractSafeReturnPath,
+  isServerOAuthNavigationPath,
+} from '../../lib/navigationPolicy';
 import { validateRecoveryEmail } from '../../services/registrationValidation';
 import { ServiceError } from '../../services/types';
 
@@ -76,7 +80,12 @@ export function SignInPage() {
       const formattedOpastarEmail = `${usernamePart}@opastar.com`;
       setIdentifier(formattedOpastarEmail);
       setStep(2);
-      navigate(location.pathname, { state: { opastarSignInStep: 2 } });
+      navigate(`${location.pathname}${location.search}`, {
+        state: {
+          ...(location.state as Record<string, unknown> | null),
+          opastarSignInStep: 2,
+        },
+      });
       return;
     }
 
@@ -88,7 +97,12 @@ export function SignInPage() {
 
     setIdentifier(emailCheck.normalized ?? trimmed);
     setStep(2);
-    navigate(location.pathname, { state: { opastarSignInStep: 2 } });
+    navigate(`${location.pathname}${location.search}`, {
+      state: {
+        ...(location.state as Record<string, unknown> | null),
+        opastarSignInStep: 2,
+      },
+    });
   };
 
   useEffect(() => {
@@ -109,7 +123,11 @@ export function SignInPage() {
       if (identifier.trim().length >= 3) {
         setStep(2);
       } else {
-        navigate(location.pathname, { replace: true, state: null });
+        const rawFrom = extractRawReturnPath(location);
+        navigate(`${location.pathname}${location.search}`, {
+          replace: true,
+          state: rawFrom ? { from: rawFrom } : null,
+        });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,23 +146,27 @@ export function SignInPage() {
     setSubmitting(true);
     try {
       const result = await backend.auth.signInWithPassword(identifier, password, rememberDevice);
+      const rawFrom = extractRawReturnPath(location);
       if (result.requiresMfa) {
-        navigate('/mfa', { state: { from: (location.state as { from?: string } | null)?.from } });
+        navigate('/mfa', { state: rawFrom ? { from: rawFrom } : undefined });
         return;
       }
       if (result.requiresEmailVerification) {
         const pendingEmail = identifier.trim().toLowerCase();
         ensureResendCooldown('verify-email', pendingEmail, RESEND_COOLDOWN_SECONDS);
-        navigate('/verify-email', { state: { email: pendingEmail } });
+        navigate('/verify-email', {
+          state: { email: pendingEmail, ...(rawFrom ? { from: rawFrom } : {}) },
+        });
         return;
       }
       if (result.user) {
         setSignedInUser(result.user);
-        const returnTo = resolveSafeReturnPath(
-          (location.state as { from?: string } | null)?.from,
-          '/account'
-        );
-        navigate(returnTo, { replace: true });
+        const returnTo = extractSafeReturnPath(location, '/account');
+        if (isServerOAuthNavigationPath(returnTo)) {
+          window.location.assign(returnTo);
+        } else {
+          navigate(returnTo, { replace: true });
+        }
       }
     } catch (err) {
       if (err instanceof ServiceError) {
@@ -251,6 +273,11 @@ export function SignInPage() {
             <div className="flex items-center justify-between gap-3 pt-4">
               <Link
                 to="/register"
+                state={
+                  extractRawReturnPath(location)
+                    ? { from: extractRawReturnPath(location) }
+                    : undefined
+                }
                 style={{ color: 'var(--color-link)' }}
                 className="text-[14px] font-semibold hover:underline py-2"
               >
@@ -309,6 +336,11 @@ export function SignInPage() {
             <div className="flex items-center justify-between gap-3 pt-4">
               <Link
                 to="/register"
+                state={
+                  extractRawReturnPath(location)
+                    ? { from: extractRawReturnPath(location) }
+                    : undefined
+                }
                 style={{ color: 'var(--color-link)' }}
                 className="text-[14px] font-semibold hover:underline py-2"
               >
@@ -342,7 +374,10 @@ export function SignInPage() {
         <div className="flex flex-col gap-3">
           <button
             type="button"
-            onClick={() => navigate('/passkey')}
+            onClick={() => {
+              const rawFrom = extractRawReturnPath(location);
+              navigate('/passkey', { state: rawFrom ? { from: rawFrom } : undefined });
+            }}
             style={{
               backgroundColor: 'transparent',
               borderColor: 'var(--color-border)',

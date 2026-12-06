@@ -9,7 +9,12 @@ import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
 import { RESEND_COOLDOWN_SECONDS, useResendCooldown } from '../../lib/resendCooldown';
-import { shouldRedirectFromVerifyEmail } from '../../lib/navigationPolicy';
+import {
+  extractRawReturnPath,
+  extractSafeReturnPath,
+  isServerOAuthNavigationPath,
+  shouldRedirectFromVerifyEmail,
+} from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 
 export function VerifyEmailPage() {
@@ -19,17 +24,27 @@ export function VerifyEmailPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { loading, signedIn, user, setSignedInUser } = useAuth();
-  const navState = location.state as { email?: string; opastarEmail?: string; emailChange?: boolean } | null;
+  const navState = location.state as {
+    email?: string;
+    opastarEmail?: string;
+    emailChange?: boolean;
+    emailSent?: boolean;
+  } | null;
 
   const pendingEmail = navState?.email || backend.auth.getPendingEmail();
   const linkToken = searchParams.get('token')?.trim() ?? '';
+  const initialEmailDeliveryFailed = navState?.emailSent === false;
 
   const [otpCode, setOtpCode] = useState('');
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
-  const [infoNotice, setInfoNotice] = useState('');
+  const [infoNotice, setInfoNotice] = useState(() =>
+    initialEmailDeliveryFailed
+      ? 'Your account has been created, but the verification email could not be delivered right now. Click "Resend verification email" below to try again.'
+      : ''
+  );
 
   const {
     isActive: cooldownActive,
@@ -40,10 +55,10 @@ export function VerifyEmailPage() {
   } = useResendCooldown('verify-email', pendingEmail);
 
   useEffect(() => {
-    if (!linkToken && pendingEmail) {
+    if (!linkToken && pendingEmail && !initialEmailDeliveryFailed) {
       ensureStarted(RESEND_COOLDOWN_SECONDS);
     }
-  }, [linkToken, pendingEmail, ensureStarted]);
+  }, [linkToken, pendingEmail, initialEmailDeliveryFailed, ensureStarted]);
 
   useEffect(() => {
     if (!linkToken) return;
@@ -59,9 +74,16 @@ export function VerifyEmailPage() {
         if (res.verified && res.hasSession && res.user) {
           clearCooldown();
           setSignedInUser(res.user);
-          navigate(res.purpose === 'email_change' ? '/account/profile' : '/account', {
-            replace: true,
-          });
+          if (res.purpose === 'email_change') {
+            navigate('/account/profile', { replace: true });
+          } else {
+            const returnTo = extractSafeReturnPath(location, '/account');
+            if (isServerOAuthNavigationPath(returnTo)) {
+              window.location.assign(returnTo);
+            } else {
+              navigate(returnTo, { replace: true });
+            }
+          }
           return;
         }
         if (res.verified) {
@@ -105,7 +127,12 @@ export function VerifyEmailPage() {
       if (result.verified && result.user) {
         clearCooldown();
         setSignedInUser(result.user);
-        navigate('/account', { replace: true });
+        const returnTo = extractSafeReturnPath(location, '/account');
+        if (isServerOAuthNavigationPath(returnTo)) {
+          window.location.assign(returnTo);
+        } else {
+          navigate(returnTo, { replace: true });
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to verify code.');
@@ -124,7 +151,12 @@ export function VerifyEmailPage() {
       if (result.verified && result.user) {
         clearCooldown();
         setSignedInUser(result.user);
-        navigate('/account', { replace: true });
+        const returnTo = extractSafeReturnPath(location, '/account');
+        if (isServerOAuthNavigationPath(returnTo)) {
+          window.location.assign(returnTo);
+        } else {
+          navigate(returnTo, { replace: true });
+        }
         return;
       }
       setError(
@@ -174,7 +206,12 @@ export function VerifyEmailPage() {
       isEmailChangeFlow: Boolean(navState?.emailChange),
     })
   ) {
-    return <Navigate to="/account" replace />;
+    const returnTo = extractSafeReturnPath(location, '/account');
+    if (isServerOAuthNavigationPath(returnTo)) {
+      window.location.assign(returnTo);
+      return null;
+    }
+    return <Navigate to={returnTo} replace />;
   }
 
   return (
@@ -182,7 +219,9 @@ export function VerifyEmailPage() {
       title={copy.title}
       subtitle={
         pendingEmail
-          ? `We sent a 6-digit verification code and confirmation link to ${pendingEmail}.`
+          ? initialEmailDeliveryFailed
+            ? `Verification is pending for ${pendingEmail}.`
+            : `We sent a 6-digit verification code and confirmation link to ${pendingEmail}.`
           : 'Enter the 6-digit verification code or open the confirmation link sent to your recovery email address.'
       }
       badgeIcon={
@@ -256,6 +295,11 @@ export function VerifyEmailPage() {
           <Link
             to="/signin"
             replace
+            state={
+              extractRawReturnPath(location)
+                ? { from: extractRawReturnPath(location) }
+                : undefined
+            }
             style={{ color: 'var(--color-link)' }}
             className="font-semibold hover:underline"
           >

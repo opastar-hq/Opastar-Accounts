@@ -3,6 +3,8 @@ import {
   AuthenticationProvider,
   AuthSessionSnapshot,
   IdentityPlatformContainer,
+  OAuthAuthorizeContext,
+  OAuthAuthorizeRequestParams,
   PreferencesRepository,
   SecurityRepository,
   SessionRepository,
@@ -466,6 +468,33 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         method: 'POST',
         path: '/api/v1/auth/oauth/authorize',
         body: { appId, scopes },
+      });
+      return res.data;
+    },
+    getOAuthAuthorizeContext: async (params: OAuthAuthorizeRequestParams) => {
+      const qs = new URLSearchParams({
+        client_id: params.clientId,
+        redirect_uri: params.redirectUri,
+        response_type: params.responseType,
+        scope: params.scope,
+        state: params.state,
+        code_challenge: params.codeChallenge,
+        code_challenge_method: params.codeChallengeMethod,
+      });
+      if (params.nonce) qs.set('nonce', params.nonce);
+      if (params.prompt) qs.set('prompt', params.prompt);
+
+      const res = await apiClient.request<OAuthAuthorizeContext>({
+        method: 'GET',
+        path: `/api/v1/auth/oauth/authorize/context?${qs.toString()}`,
+      });
+      return res.data;
+    },
+    submitOAuthAuthorizeDecision: async (params) => {
+      const res = await apiClient.request<{ redirectUrl: string }>({
+        method: 'POST',
+        path: '/api/v1/auth/oauth/authorize',
+        body: params,
       });
       return res.data;
     },

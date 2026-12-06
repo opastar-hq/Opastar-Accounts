@@ -74,3 +74,41 @@ export function resolveSafeReturnPath(
   }
   return trimmed;
 }
+
+export function extractRawReturnPath(location: {
+  state?: unknown;
+  search?: string;
+}): string | undefined {
+  const stateFrom = (location.state as { from?: unknown } | null)?.from;
+  if (typeof stateFrom === 'string' && stateFrom.trim()) {
+    return stateFrom.trim();
+  }
+  if (location.search) {
+    const queryFrom = new URLSearchParams(location.search).get('from');
+    if (queryFrom && queryFrom.trim()) {
+      return queryFrom.trim();
+    }
+  }
+  return undefined;
+}
+
+export function extractSafeReturnPath(
+  location: { state?: unknown; search?: string },
+  fallback = '/account'
+): string {
+  return resolveSafeReturnPath(extractRawReturnPath(location), fallback);
+}
+
+export function isServerOAuthNavigationPath(path: string): boolean {
+  return path === '/oauth/authorize' || path.startsWith('/oauth/authorize?');
+}
+
+export function shouldBypassAutoRedirectOnSignIn(location: {
+  pathname: string;
+  search?: string;
+}): boolean {
+  if (location.pathname !== '/signin' || !location.search) {
+    return false;
+  }
+  return new URLSearchParams(location.search).get('prompt') === 'login';
+}

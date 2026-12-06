@@ -33,6 +33,13 @@ import {
   setSessionCookie,
 } from '../services/sessionCookie.ts';
 import { resolvePublicOriginFromRequest } from '../services/userMapper.ts';
+import { DeveloperService } from '../services/developerService.ts';
+import {
+  buildOAuthRedirectUrl,
+  OAuthProtocolError,
+  OidcService,
+} from '../services/oidcService.ts';
+import { createDeveloperRouter } from './developer.ts';
 
 const ALLOWED_SECURITY_EVENTS = new Set<SecurityAlertEventType>([
   'new_signin',
@@ -135,6 +142,7 @@ export function createApiV1Router(deps: {
   otpStore: OtpSecurityStore;
   rateLimitStore?: RateLimitStore;
   userDirectory: UserDirectoryPort;
+  oidcService?: OidcService;
 }): Router {
   const router = express.Router();
   const { config, databaseService, emailService, otpStore, rateLimitStore, userDirectory } = deps;
@@ -150,6 +158,24 @@ export function createApiV1Router(deps: {
   const accountService = new AccountService({
     config,
     databaseService,
+  });
+  const oidcService =
+    deps.oidcService ??
+    new OidcService(
+      config,
+      databaseService,
+      new DeveloperService(databaseService, config.nodeEnv !== 'production')
+    );
+
+  const authorizeLimiter = createRateLimiter({
+    bucket: 'oauth_authorize',
+    maxRequests: 20,
+    windowSeconds: 600,
+    keyResolver: (req, res) => {
+      const authUser = res.locals.authUser as AuthenticatedSubject | undefined;
+      return authUser?.uid || extractClientIp(req);
+    },
+    store: rateLimitStore,
   });
 
   const verifyAuthenticated = requireSessionAuth(config, databaseService, {
@@ -1263,6 +1289,149 @@ export function createApiV1Router(deps: {
       handleRouteError(res, error, 'privacy-deletion-cancel');
     }
   });
+
+  // ---------------------------------------------------------------------------
+  // OAuth 2.0 / OIDC Authenticated Consent Flow
+  // ---------------------------------------------------------------------------
+  router.get('/auth/oauth/authorize/context', verifyVerifiedUser, async (req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const validated = await oidcService.validateAuthorizeParams({
+        clientId: req.query.client_id ?? req.query.clientId,
+        redirectUri: req.query.redirect_uri ?? req.query.redirectUri,
+        responseType: req.query.response_type ?? req.query.responseType,
+        scope: req.query.scope,
+        state: req.query.state,
+        codeChallenge: req.query.code_challenge ?? req.query.codeChallenge,
+        codeChallengeMethod:
+          req.query.code_challenge_method ?? req.query.codeChallengeMethod,
+        nonce: req.query.nonce,
+        prompt: req.query.prompt,
+      });
+
+      const { accessBlocked, hasSufficientConsent } =
+        await oidcService.checkUserAccessAndConsent({
+          userId: authUser.uid,
+          clientDbId: validated.client.id,
+          requestedScopes: validated.scopes,
+        });
+
+      sendSuccess(res, 200, {
+        client: {
+          clientId: validated.client.clientId,
+          name: validated.client.name,
+          domain: validated.client.domain,
+          href: validated.client.href,
+          description: validated.client.description,
+          isFirstParty: validated.client.isFirstParty,
+        },
+        scopes: validated.scopes,
+        accessBlocked,
+        hasSufficientConsent,
+      });
+    } catch (error) {
+      if (error instanceof OAuthProtocolError) {
+        sendError(
+          res,
+          error.status,
+          error.status === 503 ? 'SERVICE_UNAVAILABLE' : 'INVALID_CREDENTIALS',
+          error.message
+        );
+        return;
+      }
+      handleRouteError(res, error, 'oauth-authorize-context');
+    }
+  });
+
+  router.post(
+    '/auth/oauth/authorize',
+    verifyVerifiedUser,
+    authorizeLimiter,
+    async (req, res) => {
+      try {
+        const authUser = res.locals.authUser as AuthenticatedSubject;
+        const body =
+          req.body && typeof req.body === 'object'
+            ? (req.body as Record<string, unknown>)
+            : {};
+
+        const validated = await oidcService.validateAuthorizeParams({
+          clientId: body.clientId ?? body.client_id,
+          redirectUri: body.redirectUri ?? body.redirect_uri,
+          responseType: body.responseType ?? body.response_type,
+          scope: body.scope,
+          state: body.state,
+          codeChallenge: body.codeChallenge ?? body.code_challenge,
+          codeChallengeMethod:
+            body.codeChallengeMethod ?? body.code_challenge_method,
+          nonce: body.nonce,
+          prompt: body.prompt,
+        });
+
+        const decision = typeof body.decision === 'string' ? body.decision.trim() : '';
+        if (decision === 'deny') {
+          const redirectUrl = buildOAuthRedirectUrl(validated.redirectUri, {
+            error: 'access_denied',
+            error_description: 'The user denied the authorization request.',
+            state: validated.state,
+          });
+          sendSuccess(res, 200, { redirectUrl });
+          return;
+        }
+
+        if (decision !== 'allow') {
+          sendError(
+            res,
+            400,
+            'INVALID_CREDENTIALS',
+            'Authorization decision must be "allow" or "deny".'
+          );
+          return;
+        }
+
+        const redirectUrl = await oidcService.issueAuthorizationCode({
+          validated,
+          userId: authUser.uid,
+          sessionId: authUser.sessionId,
+          grantConsent: true,
+          req,
+        });
+        sendSuccess(res, 200, { redirectUrl });
+      } catch (error) {
+        if (error instanceof OAuthProtocolError) {
+          if (error.canRedirectToClient && error.redirectUri && error.oauthError === 'access_denied') {
+            sendSuccess(res, 200, {
+              redirectUrl: buildOAuthRedirectUrl(error.redirectUri, {
+                error: error.oauthError,
+                error_description: error.message,
+                state: error.state,
+              }),
+            });
+            return;
+          }
+          sendError(
+            res,
+            error.status,
+            error.status === 503 ? 'SERVICE_UNAVAILABLE' : 'INVALID_CREDENTIALS',
+            error.message
+          );
+          return;
+        }
+        handleRouteError(res, error, 'oauth-authorize-decision');
+      }
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // Developer Console (Owner-Only)
+  // ---------------------------------------------------------------------------
+  router.use(
+    '/developer',
+    createDeveloperRouter({
+      config,
+      databaseService,
+    })
+  );
 
   // ---------------------------------------------------------------------------
   // 404 Fallback for remaining unimplemented future endpoints (e.g. WebAuthn/OIDC Phase 3C-3D)

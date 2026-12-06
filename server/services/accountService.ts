@@ -737,6 +737,21 @@ export class AccountService {
           revokedAt: disconnect ? now : null,
         },
       }),
+      ...(disconnect
+        ? [
+            prisma.oAuthRefreshToken.updateMany({
+              where: {
+                userId,
+                clientId: client.id,
+                revokedAt: null,
+              },
+              data: {
+                revokedAt: now,
+                revokedReason: 'consent_revoked',
+              },
+            }),
+          ]
+        : []),
       prisma.securityAuditLog.create({
         data: {
           userId,

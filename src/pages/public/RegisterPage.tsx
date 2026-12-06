@@ -8,6 +8,7 @@ import { Alert } from '../../design/components/Alert';
 import { contentEn } from '../../content/content.en';
 import { useBackend } from '../../lib/useBackend';
 import { RESEND_COOLDOWN_SECONDS, setResendCooldown } from '../../lib/resendCooldown';
+import { extractRawReturnPath } from '../../lib/navigationPolicy';
 import { ServiceError } from '../../services/types';
 import {
   evaluateRegistrationPassword,
@@ -353,10 +354,18 @@ export function RegisterPage() {
       });
       setPassword('');
       setConfirmPassword('');
-      setResendCooldown('verify-email', result.email, RESEND_COOLDOWN_SECONDS);
+      if (result.emailSent !== false) {
+        setResendCooldown('verify-email', result.email, RESEND_COOLDOWN_SECONDS);
+      }
+      const rawFrom = extractRawReturnPath(location);
       navigate('/verify-email', {
         replace: true,
-        state: { email: result.email, opastarEmail: result.opastarEmail },
+        state: {
+          email: result.email,
+          opastarEmail: result.opastarEmail,
+          emailSent: result.emailSent,
+          ...(rawFrom ? { from: rawFrom } : {}),
+        },
       });
     } catch (err) {
       if (err instanceof ServiceError && err.code === 'SERVICE_UNAVAILABLE') {
@@ -374,7 +383,13 @@ export function RegisterPage() {
   const advanceToStep = (nextStep: RegistrationStep) => {
     setServiceNotice('');
     setStep(nextStep);
-    navigate(location.pathname, { state: { opastarRegStep: nextStep } });
+    const rawFrom = extractRawReturnPath(location);
+    navigate(`${location.pathname}${location.search}`, {
+      state: {
+        ...(rawFrom ? { from: rawFrom } : {}),
+        opastarRegStep: nextStep,
+      },
+    });
   };
 
   const goBackTo = (targetStep: RegistrationStep) => {

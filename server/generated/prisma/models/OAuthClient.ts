@@ -263,6 +263,7 @@ export type OAuthClientWhereInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeListRelationFilter
   refreshTokens?: Prisma.OAuthRefreshTokenListRelationFilter
   loginHistory?: Prisma.LoginHistoryListRelationFilter
+  credentials?: Prisma.OAuthClientCredentialListRelationFilter
 }
 
 export type OAuthClientOrderByWithRelationInput = {
@@ -287,6 +288,7 @@ export type OAuthClientOrderByWithRelationInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeOrderByRelationAggregateInput
   refreshTokens?: Prisma.OAuthRefreshTokenOrderByRelationAggregateInput
   loginHistory?: Prisma.LoginHistoryOrderByRelationAggregateInput
+  credentials?: Prisma.OAuthClientCredentialOrderByRelationAggregateInput
 }
 
 export type OAuthClientWhereUniqueInput = Prisma.AtLeast<{
@@ -314,6 +316,7 @@ export type OAuthClientWhereUniqueInput = Prisma.AtLeast<{
   authorizationCodes?: Prisma.OAuthAuthorizationCodeListRelationFilter
   refreshTokens?: Prisma.OAuthRefreshTokenListRelationFilter
   loginHistory?: Prisma.LoginHistoryListRelationFilter
+  credentials?: Prisma.OAuthClientCredentialListRelationFilter
 }, "id" | "clientId">
 
 export type OAuthClientOrderByWithAggregationInput = {
@@ -382,6 +385,7 @@ export type OAuthClientCreateInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUncheckedCreateInput = {
@@ -406,6 +410,7 @@ export type OAuthClientUncheckedCreateInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUpdateInput = {
@@ -430,6 +435,7 @@ export type OAuthClientUpdateInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientUncheckedUpdateInput = {
@@ -454,6 +460,7 @@ export type OAuthClientUncheckedUpdateInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientCreateManyInput = {
@@ -681,6 +688,20 @@ export type OAuthClientUpdateOneWithoutLoginHistoryNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.OAuthClientUpdateToOneWithWhereWithoutLoginHistoryInput, Prisma.OAuthClientUpdateWithoutLoginHistoryInput>, Prisma.OAuthClientUncheckedUpdateWithoutLoginHistoryInput>
 }
 
+export type OAuthClientCreateNestedOneWithoutCredentialsInput = {
+  create?: Prisma.XOR<Prisma.OAuthClientCreateWithoutCredentialsInput, Prisma.OAuthClientUncheckedCreateWithoutCredentialsInput>
+  connectOrCreate?: Prisma.OAuthClientCreateOrConnectWithoutCredentialsInput
+  connect?: Prisma.OAuthClientWhereUniqueInput
+}
+
+export type OAuthClientUpdateOneRequiredWithoutCredentialsNestedInput = {
+  create?: Prisma.XOR<Prisma.OAuthClientCreateWithoutCredentialsInput, Prisma.OAuthClientUncheckedCreateWithoutCredentialsInput>
+  connectOrCreate?: Prisma.OAuthClientCreateOrConnectWithoutCredentialsInput
+  upsert?: Prisma.OAuthClientUpsertWithoutCredentialsInput
+  connect?: Prisma.OAuthClientWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.OAuthClientUpdateToOneWithWhereWithoutCredentialsInput, Prisma.OAuthClientUpdateWithoutCredentialsInput>, Prisma.OAuthClientUncheckedUpdateWithoutCredentialsInput>
+}
+
 export type OAuthClientCreateWithoutUserAccessInput = {
   id?: string
   clientId: string
@@ -702,6 +723,7 @@ export type OAuthClientCreateWithoutUserAccessInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUncheckedCreateWithoutUserAccessInput = {
@@ -725,6 +747,7 @@ export type OAuthClientUncheckedCreateWithoutUserAccessInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientCreateOrConnectWithoutUserAccessInput = {
@@ -764,6 +787,7 @@ export type OAuthClientUpdateWithoutUserAccessInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientUncheckedUpdateWithoutUserAccessInput = {
@@ -787,6 +811,7 @@ export type OAuthClientUncheckedUpdateWithoutUserAccessInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientCreateWithoutUserConsentsInput = {
@@ -810,6 +835,7 @@ export type OAuthClientCreateWithoutUserConsentsInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUncheckedCreateWithoutUserConsentsInput = {
@@ -833,6 +859,7 @@ export type OAuthClientUncheckedCreateWithoutUserConsentsInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientCreateOrConnectWithoutUserConsentsInput = {
@@ -872,6 +899,7 @@ export type OAuthClientUpdateWithoutUserConsentsInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientUncheckedUpdateWithoutUserConsentsInput = {
@@ -895,6 +923,7 @@ export type OAuthClientUncheckedUpdateWithoutUserConsentsInput = {
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientCreateWithoutAuthorizationCodesInput = {
@@ -918,6 +947,7 @@ export type OAuthClientCreateWithoutAuthorizationCodesInput = {
   userConsents?: Prisma.UserConsentCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUncheckedCreateWithoutAuthorizationCodesInput = {
@@ -941,6 +971,7 @@ export type OAuthClientUncheckedCreateWithoutAuthorizationCodesInput = {
   userConsents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientCreateOrConnectWithoutAuthorizationCodesInput = {
@@ -980,6 +1011,7 @@ export type OAuthClientUpdateWithoutAuthorizationCodesInput = {
   userConsents?: Prisma.UserConsentUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientUncheckedUpdateWithoutAuthorizationCodesInput = {
@@ -1003,6 +1035,7 @@ export type OAuthClientUncheckedUpdateWithoutAuthorizationCodesInput = {
   userConsents?: Prisma.UserConsentUncheckedUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientCreateWithoutRefreshTokensInput = {
@@ -1026,6 +1059,7 @@ export type OAuthClientCreateWithoutRefreshTokensInput = {
   userConsents?: Prisma.UserConsentCreateNestedManyWithoutClientInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUncheckedCreateWithoutRefreshTokensInput = {
@@ -1049,6 +1083,7 @@ export type OAuthClientUncheckedCreateWithoutRefreshTokensInput = {
   userConsents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutClientInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutClientInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientCreateOrConnectWithoutRefreshTokensInput = {
@@ -1088,6 +1123,7 @@ export type OAuthClientUpdateWithoutRefreshTokensInput = {
   userConsents?: Prisma.UserConsentUpdateManyWithoutClientNestedInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientUncheckedUpdateWithoutRefreshTokensInput = {
@@ -1111,6 +1147,7 @@ export type OAuthClientUncheckedUpdateWithoutRefreshTokensInput = {
   userConsents?: Prisma.UserConsentUncheckedUpdateManyWithoutClientNestedInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutClientNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientCreateWithoutLoginHistoryInput = {
@@ -1134,6 +1171,7 @@ export type OAuthClientCreateWithoutLoginHistoryInput = {
   userConsents?: Prisma.UserConsentCreateNestedManyWithoutClientInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientUncheckedCreateWithoutLoginHistoryInput = {
@@ -1157,6 +1195,7 @@ export type OAuthClientUncheckedCreateWithoutLoginHistoryInput = {
   userConsents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutClientInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutClientInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutClientInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedCreateNestedManyWithoutClientInput
 }
 
 export type OAuthClientCreateOrConnectWithoutLoginHistoryInput = {
@@ -1196,6 +1235,7 @@ export type OAuthClientUpdateWithoutLoginHistoryInput = {
   userConsents?: Prisma.UserConsentUpdateManyWithoutClientNestedInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUpdateManyWithoutClientNestedInput
 }
 
 export type OAuthClientUncheckedUpdateWithoutLoginHistoryInput = {
@@ -1219,6 +1259,119 @@ export type OAuthClientUncheckedUpdateWithoutLoginHistoryInput = {
   userConsents?: Prisma.UserConsentUncheckedUpdateManyWithoutClientNestedInput
   authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutClientNestedInput
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutClientNestedInput
+  credentials?: Prisma.OAuthClientCredentialUncheckedUpdateManyWithoutClientNestedInput
+}
+
+export type OAuthClientCreateWithoutCredentialsInput = {
+  id?: string
+  clientId: string
+  clientType: $Enums.OAuthClientType
+  clientSecretHash?: string | null
+  name: string
+  domain: string
+  href: string
+  description: string
+  isFirstParty?: boolean
+  requirePkce?: boolean
+  redirectUris?: Prisma.OAuthClientCreateredirectUrisInput | string[]
+  postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
+  allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
+  status?: $Enums.OAuthClientStatus
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
+  userConsents?: Prisma.UserConsentCreateNestedManyWithoutClientInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutClientInput
+  refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutClientInput
+  loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutClientInput
+}
+
+export type OAuthClientUncheckedCreateWithoutCredentialsInput = {
+  id?: string
+  clientId: string
+  clientType: $Enums.OAuthClientType
+  clientSecretHash?: string | null
+  name: string
+  domain: string
+  href: string
+  description: string
+  isFirstParty?: boolean
+  requirePkce?: boolean
+  redirectUris?: Prisma.OAuthClientCreateredirectUrisInput | string[]
+  postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
+  allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
+  status?: $Enums.OAuthClientStatus
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
+  userConsents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutClientInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutClientInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutClientInput
+  loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutClientInput
+}
+
+export type OAuthClientCreateOrConnectWithoutCredentialsInput = {
+  where: Prisma.OAuthClientWhereUniqueInput
+  create: Prisma.XOR<Prisma.OAuthClientCreateWithoutCredentialsInput, Prisma.OAuthClientUncheckedCreateWithoutCredentialsInput>
+}
+
+export type OAuthClientUpsertWithoutCredentialsInput = {
+  update: Prisma.XOR<Prisma.OAuthClientUpdateWithoutCredentialsInput, Prisma.OAuthClientUncheckedUpdateWithoutCredentialsInput>
+  create: Prisma.XOR<Prisma.OAuthClientCreateWithoutCredentialsInput, Prisma.OAuthClientUncheckedCreateWithoutCredentialsInput>
+  where?: Prisma.OAuthClientWhereInput
+}
+
+export type OAuthClientUpdateToOneWithWhereWithoutCredentialsInput = {
+  where?: Prisma.OAuthClientWhereInput
+  data: Prisma.XOR<Prisma.OAuthClientUpdateWithoutCredentialsInput, Prisma.OAuthClientUncheckedUpdateWithoutCredentialsInput>
+}
+
+export type OAuthClientUpdateWithoutCredentialsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  clientType?: Prisma.EnumOAuthClientTypeFieldUpdateOperationsInput | $Enums.OAuthClientType
+  clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  domain?: Prisma.StringFieldUpdateOperationsInput | string
+  href?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  isFirstParty?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requirePkce?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  redirectUris?: Prisma.OAuthClientUpdateredirectUrisInput | string[]
+  postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
+  allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
+  status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
+  userConsents?: Prisma.UserConsentUpdateManyWithoutClientNestedInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutClientNestedInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutClientNestedInput
+  loginHistory?: Prisma.LoginHistoryUpdateManyWithoutClientNestedInput
+}
+
+export type OAuthClientUncheckedUpdateWithoutCredentialsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  clientType?: Prisma.EnumOAuthClientTypeFieldUpdateOperationsInput | $Enums.OAuthClientType
+  clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  domain?: Prisma.StringFieldUpdateOperationsInput | string
+  href?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  isFirstParty?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requirePkce?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  redirectUris?: Prisma.OAuthClientUpdateredirectUrisInput | string[]
+  postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
+  allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
+  status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
+  userConsents?: Prisma.UserConsentUncheckedUpdateManyWithoutClientNestedInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutClientNestedInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutClientNestedInput
+  loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutClientNestedInput
 }
 
 
@@ -1232,6 +1385,7 @@ export type OAuthClientCountOutputType = {
   authorizationCodes: number
   refreshTokens: number
   loginHistory: number
+  credentials: number
 }
 
 export type OAuthClientCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1240,6 +1394,7 @@ export type OAuthClientCountOutputTypeSelect<ExtArgs extends runtime.Types.Exten
   authorizationCodes?: boolean | OAuthClientCountOutputTypeCountAuthorizationCodesArgs
   refreshTokens?: boolean | OAuthClientCountOutputTypeCountRefreshTokensArgs
   loginHistory?: boolean | OAuthClientCountOutputTypeCountLoginHistoryArgs
+  credentials?: boolean | OAuthClientCountOutputTypeCountCredentialsArgs
 }
 
 /**
@@ -1287,6 +1442,13 @@ export type OAuthClientCountOutputTypeCountLoginHistoryArgs<ExtArgs extends runt
   where?: Prisma.LoginHistoryWhereInput
 }
 
+/**
+ * OAuthClientCountOutputType without action
+ */
+export type OAuthClientCountOutputTypeCountCredentialsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.OAuthClientCredentialWhereInput
+}
+
 
 export type OAuthClientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1310,6 +1472,7 @@ export type OAuthClientSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   authorizationCodes?: boolean | Prisma.OAuthClient$authorizationCodesArgs<ExtArgs>
   refreshTokens?: boolean | Prisma.OAuthClient$refreshTokensArgs<ExtArgs>
   loginHistory?: boolean | Prisma.OAuthClient$loginHistoryArgs<ExtArgs>
+  credentials?: boolean | Prisma.OAuthClient$credentialsArgs<ExtArgs>
   _count?: boolean | Prisma.OAuthClientCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["oAuthClient"]>
 
@@ -1377,6 +1540,7 @@ export type OAuthClientInclude<ExtArgs extends runtime.Types.Extensions.Internal
   authorizationCodes?: boolean | Prisma.OAuthClient$authorizationCodesArgs<ExtArgs>
   refreshTokens?: boolean | Prisma.OAuthClient$refreshTokensArgs<ExtArgs>
   loginHistory?: boolean | Prisma.OAuthClient$loginHistoryArgs<ExtArgs>
+  credentials?: boolean | Prisma.OAuthClient$credentialsArgs<ExtArgs>
   _count?: boolean | Prisma.OAuthClientCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type OAuthClientIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1390,6 +1554,7 @@ export type $OAuthClientPayload<ExtArgs extends runtime.Types.Extensions.Interna
     authorizationCodes: Prisma.$OAuthAuthorizationCodePayload<ExtArgs>[]
     refreshTokens: Prisma.$OAuthRefreshTokenPayload<ExtArgs>[]
     loginHistory: Prisma.$LoginHistoryPayload<ExtArgs>[]
+    credentials: Prisma.$OAuthClientCredentialPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1807,6 +1972,7 @@ export interface Prisma__OAuthClientClient<T, Null = never, ExtArgs extends runt
   authorizationCodes<T extends Prisma.OAuthClient$authorizationCodesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.OAuthClient$authorizationCodesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OAuthAuthorizationCodePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   refreshTokens<T extends Prisma.OAuthClient$refreshTokensArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.OAuthClient$refreshTokensArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OAuthRefreshTokenPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   loginHistory<T extends Prisma.OAuthClient$loginHistoryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.OAuthClient$loginHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LoginHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  credentials<T extends Prisma.OAuthClient$credentialsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.OAuthClient$credentialsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OAuthClientCredentialPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2362,6 +2528,30 @@ export type OAuthClient$loginHistoryArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.LoginHistoryScalarFieldEnum | Prisma.LoginHistoryScalarFieldEnum[]
+}
+
+/**
+ * OAuthClient.credentials
+ */
+export type OAuthClient$credentialsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the OAuthClientCredential
+   */
+  select?: Prisma.OAuthClientCredentialSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the OAuthClientCredential
+   */
+  omit?: Prisma.OAuthClientCredentialOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.OAuthClientCredentialInclude<ExtArgs> | null
+  where?: Prisma.OAuthClientCredentialWhereInput
+  orderBy?: Prisma.OAuthClientCredentialOrderByWithRelationInput | Prisma.OAuthClientCredentialOrderByWithRelationInput[]
+  cursor?: Prisma.OAuthClientCredentialWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.OAuthClientCredentialScalarFieldEnum | Prisma.OAuthClientCredentialScalarFieldEnum[]
 }
 
 /**

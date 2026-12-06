@@ -13,9 +13,11 @@ import {
   subscribeCrossTabAuthEvents,
 } from '../lib/authSync';
 import {
+  extractSafeReturnPath,
   isAccountRoutePath,
   isPublicAuthEntryRoute,
-  resolveSafeReturnPath,
+  isServerOAuthNavigationPath,
+  shouldBypassAutoRedirectOnSignIn,
 } from '../lib/navigationPolicy';
 import { ServiceError, UserProfile } from '../services/types';
 import { useAuthDraft } from './AuthDraftContext';
@@ -133,9 +135,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setSessionInvalidated(false);
             setUser(profile);
 
-            if (isPublicAuthEntryRoute(locationRef.current.pathname)) {
-              const rawFrom = (locationRef.current.state as { from?: unknown } | null)?.from;
-              navigate(resolveSafeReturnPath(rawFrom, '/account'), { replace: true });
+            if (
+              isPublicAuthEntryRoute(locationRef.current.pathname) &&
+              !shouldBypassAutoRedirectOnSignIn(locationRef.current)
+            ) {
+              const returnTo = extractSafeReturnPath(locationRef.current, '/account');
+              if (isServerOAuthNavigationPath(returnTo)) {
+                window.location.assign(returnTo);
+              } else {
+                navigate(returnTo, { replace: true });
+              }
             }
           }
         } catch (err) {

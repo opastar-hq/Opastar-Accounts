@@ -71,7 +71,10 @@ export const ModelName = {
   OidcSigningKey: 'OidcSigningKey',
   SecurityAuditLog: 'SecurityAuditLog',
   LoginHistory: 'LoginHistory',
-  UserSecuritySetting: 'UserSecuritySetting'
+  UserSecuritySetting: 'UserSecuritySetting',
+  DeveloperOwner: 'DeveloperOwner',
+  OAuthClientCredential: 'OAuthClientCredential',
+  DeveloperAuditLog: 'DeveloperAuditLog'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -427,6 +430,45 @@ export const UserSecuritySettingScalarFieldEnum = {
 } as const
 
 export type UserSecuritySettingScalarFieldEnum = (typeof UserSecuritySettingScalarFieldEnum)[keyof typeof UserSecuritySettingScalarFieldEnum]
+
+
+export const DeveloperOwnerScalarFieldEnum = {
+  userId: 'userId',
+  grantedAt: 'grantedAt',
+  grantedBy: 'grantedBy',
+  notes: 'notes'
+} as const
+
+export type DeveloperOwnerScalarFieldEnum = (typeof DeveloperOwnerScalarFieldEnum)[keyof typeof DeveloperOwnerScalarFieldEnum]
+
+
+export const OAuthClientCredentialScalarFieldEnum = {
+  id: 'id',
+  clientId: 'clientId',
+  keyId: 'keyId',
+  secretHash: 'secretHash',
+  label: 'label',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt',
+  revokedReason: 'revokedReason'
+} as const
+
+export type OAuthClientCredentialScalarFieldEnum = (typeof OAuthClientCredentialScalarFieldEnum)[keyof typeof OAuthClientCredentialScalarFieldEnum]
+
+
+export const DeveloperAuditLogScalarFieldEnum = {
+  id: 'id',
+  actorUserId: 'actorUserId',
+  action: 'action',
+  targetClientId: 'targetClientId',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent',
+  details: 'details',
+  createdAt: 'createdAt'
+} as const
+
+export type DeveloperAuditLogScalarFieldEnum = (typeof DeveloperAuditLogScalarFieldEnum)[keyof typeof DeveloperAuditLogScalarFieldEnum]
 
 
 export const SortOrder = {

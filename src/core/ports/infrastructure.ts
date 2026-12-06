@@ -22,6 +22,32 @@ export interface AuthSessionSnapshot {
 
 export type BrowserSessionValidationStatus = 'valid' | 'revoked' | 'expired';
 
+export interface OAuthAuthorizeRequestParams {
+  clientId: string;
+  redirectUri: string;
+  responseType: string;
+  scope: string;
+  state: string;
+  codeChallenge: string;
+  codeChallengeMethod: string;
+  nonce?: string;
+  prompt?: string;
+}
+
+export interface OAuthAuthorizeContext {
+  client: {
+    clientId: string;
+    name: string;
+    domain: string;
+    href: string;
+    description: string;
+    isFirstParty: boolean;
+  };
+  scopes: string[];
+  accessBlocked: boolean;
+  hasSufficientConsent: boolean;
+}
+
 export interface AuthenticationProvider {
   readonly providerKind: InfrastructureProviderKind;
   isConfigured(): boolean;
@@ -109,6 +135,12 @@ export interface PreferencesRepository {
   disconnectProduct(productId: string): Promise<ConnectedProduct[]>;
   reconnectProduct(productId: string): Promise<ConnectedProduct[]>;
   authorizeProduct(appId: string, scopes: string[]): Promise<{ redirectUrl: string }>;
+  getOAuthAuthorizeContext(
+    params: OAuthAuthorizeRequestParams
+  ): Promise<OAuthAuthorizeContext>;
+  submitOAuthAuthorizeDecision(
+    params: OAuthAuthorizeRequestParams & { decision: 'allow' | 'deny' }
+  ): Promise<{ redirectUrl: string }>;
   getPrivacyState(): Promise<{
     dataExport: DataExportState;
     deletion: AccountDeletionState;

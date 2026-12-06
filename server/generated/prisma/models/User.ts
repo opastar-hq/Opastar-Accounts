@@ -311,6 +311,8 @@ export type UserWhereInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogListRelationFilter
   loginHistory?: Prisma.LoginHistoryListRelationFilter
   securitySettings?: Prisma.XOR<Prisma.UserSecuritySettingNullableScalarRelationFilter, Prisma.UserSecuritySettingWhereInput> | null
+  developerOwner?: Prisma.XOR<Prisma.DeveloperOwnerNullableScalarRelationFilter, Prisma.DeveloperOwnerWhereInput> | null
+  developerAuditLogs?: Prisma.DeveloperAuditLogListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -350,6 +352,8 @@ export type UserOrderByWithRelationInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogOrderByRelationAggregateInput
   loginHistory?: Prisma.LoginHistoryOrderByRelationAggregateInput
   securitySettings?: Prisma.UserSecuritySettingOrderByWithRelationInput
+  developerOwner?: Prisma.DeveloperOwnerOrderByWithRelationInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -392,6 +396,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   securityAuditLogs?: Prisma.SecurityAuditLogListRelationFilter
   loginHistory?: Prisma.LoginHistoryListRelationFilter
   securitySettings?: Prisma.XOR<Prisma.UserSecuritySettingNullableScalarRelationFilter, Prisma.UserSecuritySettingWhereInput> | null
+  developerOwner?: Prisma.XOR<Prisma.DeveloperOwnerNullableScalarRelationFilter, Prisma.DeveloperOwnerWhereInput> | null
+  developerAuditLogs?: Prisma.DeveloperAuditLogListRelationFilter
 }, "id" | "opastarEmail">
 
 export type UserOrderByWithAggregationInput = {
@@ -481,6 +487,8 @@ export type UserCreateInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -520,6 +528,8 @@ export type UserUncheckedCreateInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserUpdateInput = {
@@ -559,6 +569,8 @@ export type UserUpdateInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -598,6 +610,8 @@ export type UserUncheckedUpdateInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -1010,6 +1024,34 @@ export type UserUpdateOneRequiredWithoutSecuritySettingsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutSecuritySettingsInput, Prisma.UserUpdateWithoutSecuritySettingsInput>, Prisma.UserUncheckedUpdateWithoutSecuritySettingsInput>
 }
 
+export type UserCreateNestedOneWithoutDeveloperOwnerInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutDeveloperOwnerInput, Prisma.UserUncheckedCreateWithoutDeveloperOwnerInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutDeveloperOwnerInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutDeveloperOwnerNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutDeveloperOwnerInput, Prisma.UserUncheckedCreateWithoutDeveloperOwnerInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutDeveloperOwnerInput
+  upsert?: Prisma.UserUpsertWithoutDeveloperOwnerInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutDeveloperOwnerInput, Prisma.UserUpdateWithoutDeveloperOwnerInput>, Prisma.UserUncheckedUpdateWithoutDeveloperOwnerInput>
+}
+
+export type UserCreateNestedOneWithoutDeveloperAuditLogsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutDeveloperAuditLogsInput, Prisma.UserUncheckedCreateWithoutDeveloperAuditLogsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutDeveloperAuditLogsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutDeveloperAuditLogsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutDeveloperAuditLogsInput, Prisma.UserUncheckedCreateWithoutDeveloperAuditLogsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutDeveloperAuditLogsInput
+  upsert?: Prisma.UserUpsertWithoutDeveloperAuditLogsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutDeveloperAuditLogsInput, Prisma.UserUpdateWithoutDeveloperAuditLogsInput>, Prisma.UserUncheckedUpdateWithoutDeveloperAuditLogsInput>
+}
+
 export type UserCreateWithoutUsernameRecordInput = {
   id?: string
   opastarEmail: string
@@ -1046,6 +1088,8 @@ export type UserCreateWithoutUsernameRecordInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutUsernameRecordInput = {
@@ -1084,6 +1128,8 @@ export type UserUncheckedCreateWithoutUsernameRecordInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutUsernameRecordInput = {
@@ -1138,6 +1184,8 @@ export type UserUpdateWithoutUsernameRecordInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutUsernameRecordInput = {
@@ -1176,6 +1224,8 @@ export type UserUncheckedUpdateWithoutUsernameRecordInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutEmailsInput = {
@@ -1214,6 +1264,8 @@ export type UserCreateWithoutEmailsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutEmailsInput = {
@@ -1252,6 +1304,8 @@ export type UserUncheckedCreateWithoutEmailsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutEmailsInput = {
@@ -1306,6 +1360,8 @@ export type UserUpdateWithoutEmailsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutEmailsInput = {
@@ -1344,6 +1400,8 @@ export type UserUncheckedUpdateWithoutEmailsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutPasswordCredentialInput = {
@@ -1382,6 +1440,8 @@ export type UserCreateWithoutPasswordCredentialInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutPasswordCredentialInput = {
@@ -1420,6 +1480,8 @@ export type UserUncheckedCreateWithoutPasswordCredentialInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutPasswordCredentialInput = {
@@ -1474,6 +1536,8 @@ export type UserUpdateWithoutPasswordCredentialInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutPasswordCredentialInput = {
@@ -1512,6 +1576,8 @@ export type UserUncheckedUpdateWithoutPasswordCredentialInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutDevicesInput = {
@@ -1550,6 +1616,8 @@ export type UserCreateWithoutDevicesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutDevicesInput = {
@@ -1588,6 +1656,8 @@ export type UserUncheckedCreateWithoutDevicesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutDevicesInput = {
@@ -1642,6 +1712,8 @@ export type UserUpdateWithoutDevicesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutDevicesInput = {
@@ -1680,6 +1752,8 @@ export type UserUncheckedUpdateWithoutDevicesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutSessionsInput = {
@@ -1718,6 +1792,8 @@ export type UserCreateWithoutSessionsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutSessionsInput = {
@@ -1756,6 +1832,8 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutSessionsInput = {
@@ -1810,6 +1888,8 @@ export type UserUpdateWithoutSessionsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSessionsInput = {
@@ -1848,6 +1928,8 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutMfaMethodsInput = {
@@ -1886,6 +1968,8 @@ export type UserCreateWithoutMfaMethodsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutMfaMethodsInput = {
@@ -1924,6 +2008,8 @@ export type UserUncheckedCreateWithoutMfaMethodsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutMfaMethodsInput = {
@@ -1978,6 +2064,8 @@ export type UserUpdateWithoutMfaMethodsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutMfaMethodsInput = {
@@ -2016,6 +2104,8 @@ export type UserUncheckedUpdateWithoutMfaMethodsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutPasskeysInput = {
@@ -2054,6 +2144,8 @@ export type UserCreateWithoutPasskeysInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutPasskeysInput = {
@@ -2092,6 +2184,8 @@ export type UserUncheckedCreateWithoutPasskeysInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutPasskeysInput = {
@@ -2146,6 +2240,8 @@ export type UserUpdateWithoutPasskeysInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutPasskeysInput = {
@@ -2184,6 +2280,8 @@ export type UserUncheckedUpdateWithoutPasskeysInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutVerificationTokensInput = {
@@ -2222,6 +2320,8 @@ export type UserCreateWithoutVerificationTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutVerificationTokensInput = {
@@ -2260,6 +2360,8 @@ export type UserUncheckedCreateWithoutVerificationTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutVerificationTokensInput = {
@@ -2314,6 +2416,8 @@ export type UserUpdateWithoutVerificationTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutVerificationTokensInput = {
@@ -2352,6 +2456,8 @@ export type UserUncheckedUpdateWithoutVerificationTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutRecoveryTokensInput = {
@@ -2390,6 +2496,8 @@ export type UserCreateWithoutRecoveryTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutRecoveryTokensInput = {
@@ -2428,6 +2536,8 @@ export type UserUncheckedCreateWithoutRecoveryTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutRecoveryTokensInput = {
@@ -2482,6 +2592,8 @@ export type UserUpdateWithoutRecoveryTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRecoveryTokensInput = {
@@ -2520,6 +2632,8 @@ export type UserUncheckedUpdateWithoutRecoveryTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutOtpChallengesInput = {
@@ -2558,6 +2672,8 @@ export type UserCreateWithoutOtpChallengesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutOtpChallengesInput = {
@@ -2596,6 +2712,8 @@ export type UserUncheckedCreateWithoutOtpChallengesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutOtpChallengesInput = {
@@ -2650,6 +2768,8 @@ export type UserUpdateWithoutOtpChallengesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOtpChallengesInput = {
@@ -2688,6 +2808,8 @@ export type UserUncheckedUpdateWithoutOtpChallengesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutAppAccessInput = {
@@ -2726,6 +2848,8 @@ export type UserCreateWithoutAppAccessInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutAppAccessInput = {
@@ -2764,6 +2888,8 @@ export type UserUncheckedCreateWithoutAppAccessInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutAppAccessInput = {
@@ -2818,6 +2944,8 @@ export type UserUpdateWithoutAppAccessInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAppAccessInput = {
@@ -2856,6 +2984,8 @@ export type UserUncheckedUpdateWithoutAppAccessInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutConsentsInput = {
@@ -2894,6 +3024,8 @@ export type UserCreateWithoutConsentsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutConsentsInput = {
@@ -2932,6 +3064,8 @@ export type UserUncheckedCreateWithoutConsentsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutConsentsInput = {
@@ -2986,6 +3120,8 @@ export type UserUpdateWithoutConsentsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutConsentsInput = {
@@ -3024,6 +3160,8 @@ export type UserUncheckedUpdateWithoutConsentsInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutAuthorizationCodesInput = {
@@ -3062,6 +3200,8 @@ export type UserCreateWithoutAuthorizationCodesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutAuthorizationCodesInput = {
@@ -3100,6 +3240,8 @@ export type UserUncheckedCreateWithoutAuthorizationCodesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutAuthorizationCodesInput = {
@@ -3154,6 +3296,8 @@ export type UserUpdateWithoutAuthorizationCodesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAuthorizationCodesInput = {
@@ -3192,6 +3336,8 @@ export type UserUncheckedUpdateWithoutAuthorizationCodesInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutRefreshTokensInput = {
@@ -3230,6 +3376,8 @@ export type UserCreateWithoutRefreshTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutRefreshTokensInput = {
@@ -3268,6 +3416,8 @@ export type UserUncheckedCreateWithoutRefreshTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutRefreshTokensInput = {
@@ -3322,6 +3472,8 @@ export type UserUpdateWithoutRefreshTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRefreshTokensInput = {
@@ -3360,6 +3512,8 @@ export type UserUncheckedUpdateWithoutRefreshTokensInput = {
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutSecurityAuditLogsInput = {
@@ -3398,6 +3552,8 @@ export type UserCreateWithoutSecurityAuditLogsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutSecurityAuditLogsInput = {
@@ -3436,6 +3592,8 @@ export type UserUncheckedCreateWithoutSecurityAuditLogsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutSecurityAuditLogsInput = {
@@ -3490,6 +3648,8 @@ export type UserUpdateWithoutSecurityAuditLogsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSecurityAuditLogsInput = {
@@ -3528,6 +3688,8 @@ export type UserUncheckedUpdateWithoutSecurityAuditLogsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutLoginHistoryInput = {
@@ -3566,6 +3728,8 @@ export type UserCreateWithoutLoginHistoryInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutUserInput
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutLoginHistoryInput = {
@@ -3604,6 +3768,8 @@ export type UserUncheckedCreateWithoutLoginHistoryInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutUserInput
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutLoginHistoryInput = {
@@ -3658,6 +3824,8 @@ export type UserUpdateWithoutLoginHistoryInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutUserNestedInput
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutLoginHistoryInput = {
@@ -3696,6 +3864,8 @@ export type UserUncheckedUpdateWithoutLoginHistoryInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutUserNestedInput
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
 }
 
 export type UserCreateWithoutSecuritySettingsInput = {
@@ -3734,6 +3904,8 @@ export type UserCreateWithoutSecuritySettingsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutUserInput
   securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
 }
 
 export type UserUncheckedCreateWithoutSecuritySettingsInput = {
@@ -3772,6 +3944,8 @@ export type UserUncheckedCreateWithoutSecuritySettingsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutUserInput
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
   loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
 }
 
 export type UserCreateOrConnectWithoutSecuritySettingsInput = {
@@ -3826,6 +4000,8 @@ export type UserUpdateWithoutSecuritySettingsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutUserNestedInput
   securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSecuritySettingsInput = {
@@ -3864,6 +4040,360 @@ export type UserUncheckedUpdateWithoutSecuritySettingsInput = {
   refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutUserNestedInput
   securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
   loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
+}
+
+export type UserCreateWithoutDeveloperOwnerInput = {
+  id?: string
+  opastarEmail: string
+  firstName: string
+  lastName?: string | null
+  displayName: string
+  birthDate?: Date | string | null
+  gender?: $Enums.GenderType | null
+  customGender?: string | null
+  avatarUrl?: string | null
+  phone?: string | null
+  phoneVerifiedAt?: Date | string | null
+  locale?: string
+  status?: $Enums.AccountStatus
+  acceptedTermsVersion: string
+  acceptedTermsAt?: Date | string
+  deletionGraceEndsAt?: Date | string | null
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  usernameRecord?: Prisma.UsernameCreateNestedOneWithoutUserInput
+  passwordCredential?: Prisma.PasswordCredentialCreateNestedOneWithoutUserInput
+  emails?: Prisma.UserEmailCreateNestedManyWithoutUserInput
+  devices?: Prisma.DeviceCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  mfaMethods?: Prisma.MfaMethodCreateNestedManyWithoutUserInput
+  passkeys?: Prisma.PasskeyCreateNestedManyWithoutUserInput
+  verificationTokens?: Prisma.VerificationTokenCreateNestedManyWithoutUserInput
+  recoveryTokens?: Prisma.RecoveryTokenCreateNestedManyWithoutUserInput
+  otpChallenges?: Prisma.OtpChallengeCreateNestedManyWithoutUserInput
+  appAccess?: Prisma.UserAppAccessCreateNestedManyWithoutUserInput
+  consents?: Prisma.UserConsentCreateNestedManyWithoutUserInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutUserInput
+  securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
+  loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
+  securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogCreateNestedManyWithoutActorInput
+}
+
+export type UserUncheckedCreateWithoutDeveloperOwnerInput = {
+  id?: string
+  opastarEmail: string
+  firstName: string
+  lastName?: string | null
+  displayName: string
+  birthDate?: Date | string | null
+  gender?: $Enums.GenderType | null
+  customGender?: string | null
+  avatarUrl?: string | null
+  phone?: string | null
+  phoneVerifiedAt?: Date | string | null
+  locale?: string
+  status?: $Enums.AccountStatus
+  acceptedTermsVersion: string
+  acceptedTermsAt?: Date | string
+  deletionGraceEndsAt?: Date | string | null
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  usernameRecord?: Prisma.UsernameUncheckedCreateNestedOneWithoutUserInput
+  passwordCredential?: Prisma.PasswordCredentialUncheckedCreateNestedOneWithoutUserInput
+  emails?: Prisma.UserEmailUncheckedCreateNestedManyWithoutUserInput
+  devices?: Prisma.DeviceUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  mfaMethods?: Prisma.MfaMethodUncheckedCreateNestedManyWithoutUserInput
+  passkeys?: Prisma.PasskeyUncheckedCreateNestedManyWithoutUserInput
+  verificationTokens?: Prisma.VerificationTokenUncheckedCreateNestedManyWithoutUserInput
+  recoveryTokens?: Prisma.RecoveryTokenUncheckedCreateNestedManyWithoutUserInput
+  otpChallenges?: Prisma.OtpChallengeUncheckedCreateNestedManyWithoutUserInput
+  appAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutUserInput
+  consents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutUserInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutUserInput
+  securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
+  loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
+  securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedCreateNestedManyWithoutActorInput
+}
+
+export type UserCreateOrConnectWithoutDeveloperOwnerInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutDeveloperOwnerInput, Prisma.UserUncheckedCreateWithoutDeveloperOwnerInput>
+}
+
+export type UserUpsertWithoutDeveloperOwnerInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutDeveloperOwnerInput, Prisma.UserUncheckedUpdateWithoutDeveloperOwnerInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutDeveloperOwnerInput, Prisma.UserUncheckedCreateWithoutDeveloperOwnerInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutDeveloperOwnerInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutDeveloperOwnerInput, Prisma.UserUncheckedUpdateWithoutDeveloperOwnerInput>
+}
+
+export type UserUpdateWithoutDeveloperOwnerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  opastarEmail?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.StringFieldUpdateOperationsInput | string
+  birthDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  gender?: Prisma.NullableEnumGenderTypeFieldUpdateOperationsInput | $Enums.GenderType | null
+  customGender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  locale?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  acceptedTermsVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  acceptedTermsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletionGraceEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usernameRecord?: Prisma.UsernameUpdateOneWithoutUserNestedInput
+  passwordCredential?: Prisma.PasswordCredentialUpdateOneWithoutUserNestedInput
+  emails?: Prisma.UserEmailUpdateManyWithoutUserNestedInput
+  devices?: Prisma.DeviceUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  mfaMethods?: Prisma.MfaMethodUpdateManyWithoutUserNestedInput
+  passkeys?: Prisma.PasskeyUpdateManyWithoutUserNestedInput
+  verificationTokens?: Prisma.VerificationTokenUpdateManyWithoutUserNestedInput
+  recoveryTokens?: Prisma.RecoveryTokenUpdateManyWithoutUserNestedInput
+  otpChallenges?: Prisma.OtpChallengeUpdateManyWithoutUserNestedInput
+  appAccess?: Prisma.UserAppAccessUpdateManyWithoutUserNestedInput
+  consents?: Prisma.UserConsentUpdateManyWithoutUserNestedInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutUserNestedInput
+  securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
+  loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
+  securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUpdateManyWithoutActorNestedInput
+}
+
+export type UserUncheckedUpdateWithoutDeveloperOwnerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  opastarEmail?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.StringFieldUpdateOperationsInput | string
+  birthDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  gender?: Prisma.NullableEnumGenderTypeFieldUpdateOperationsInput | $Enums.GenderType | null
+  customGender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  locale?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  acceptedTermsVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  acceptedTermsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletionGraceEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usernameRecord?: Prisma.UsernameUncheckedUpdateOneWithoutUserNestedInput
+  passwordCredential?: Prisma.PasswordCredentialUncheckedUpdateOneWithoutUserNestedInput
+  emails?: Prisma.UserEmailUncheckedUpdateManyWithoutUserNestedInput
+  devices?: Prisma.DeviceUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  mfaMethods?: Prisma.MfaMethodUncheckedUpdateManyWithoutUserNestedInput
+  passkeys?: Prisma.PasskeyUncheckedUpdateManyWithoutUserNestedInput
+  verificationTokens?: Prisma.VerificationTokenUncheckedUpdateManyWithoutUserNestedInput
+  recoveryTokens?: Prisma.RecoveryTokenUncheckedUpdateManyWithoutUserNestedInput
+  otpChallenges?: Prisma.OtpChallengeUncheckedUpdateManyWithoutUserNestedInput
+  appAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutUserNestedInput
+  consents?: Prisma.UserConsentUncheckedUpdateManyWithoutUserNestedInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+  securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
+  loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
+  securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerAuditLogs?: Prisma.DeveloperAuditLogUncheckedUpdateManyWithoutActorNestedInput
+}
+
+export type UserCreateWithoutDeveloperAuditLogsInput = {
+  id?: string
+  opastarEmail: string
+  firstName: string
+  lastName?: string | null
+  displayName: string
+  birthDate?: Date | string | null
+  gender?: $Enums.GenderType | null
+  customGender?: string | null
+  avatarUrl?: string | null
+  phone?: string | null
+  phoneVerifiedAt?: Date | string | null
+  locale?: string
+  status?: $Enums.AccountStatus
+  acceptedTermsVersion: string
+  acceptedTermsAt?: Date | string
+  deletionGraceEndsAt?: Date | string | null
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  usernameRecord?: Prisma.UsernameCreateNestedOneWithoutUserInput
+  passwordCredential?: Prisma.PasswordCredentialCreateNestedOneWithoutUserInput
+  emails?: Prisma.UserEmailCreateNestedManyWithoutUserInput
+  devices?: Prisma.DeviceCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  mfaMethods?: Prisma.MfaMethodCreateNestedManyWithoutUserInput
+  passkeys?: Prisma.PasskeyCreateNestedManyWithoutUserInput
+  verificationTokens?: Prisma.VerificationTokenCreateNestedManyWithoutUserInput
+  recoveryTokens?: Prisma.RecoveryTokenCreateNestedManyWithoutUserInput
+  otpChallenges?: Prisma.OtpChallengeCreateNestedManyWithoutUserInput
+  appAccess?: Prisma.UserAppAccessCreateNestedManyWithoutUserInput
+  consents?: Prisma.UserConsentCreateNestedManyWithoutUserInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.OAuthRefreshTokenCreateNestedManyWithoutUserInput
+  securityAuditLogs?: Prisma.SecurityAuditLogCreateNestedManyWithoutUserInput
+  loginHistory?: Prisma.LoginHistoryCreateNestedManyWithoutUserInput
+  securitySettings?: Prisma.UserSecuritySettingCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutDeveloperAuditLogsInput = {
+  id?: string
+  opastarEmail: string
+  firstName: string
+  lastName?: string | null
+  displayName: string
+  birthDate?: Date | string | null
+  gender?: $Enums.GenderType | null
+  customGender?: string | null
+  avatarUrl?: string | null
+  phone?: string | null
+  phoneVerifiedAt?: Date | string | null
+  locale?: string
+  status?: $Enums.AccountStatus
+  acceptedTermsVersion: string
+  acceptedTermsAt?: Date | string
+  deletionGraceEndsAt?: Date | string | null
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  usernameRecord?: Prisma.UsernameUncheckedCreateNestedOneWithoutUserInput
+  passwordCredential?: Prisma.PasswordCredentialUncheckedCreateNestedOneWithoutUserInput
+  emails?: Prisma.UserEmailUncheckedCreateNestedManyWithoutUserInput
+  devices?: Prisma.DeviceUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  mfaMethods?: Prisma.MfaMethodUncheckedCreateNestedManyWithoutUserInput
+  passkeys?: Prisma.PasskeyUncheckedCreateNestedManyWithoutUserInput
+  verificationTokens?: Prisma.VerificationTokenUncheckedCreateNestedManyWithoutUserInput
+  recoveryTokens?: Prisma.RecoveryTokenUncheckedCreateNestedManyWithoutUserInput
+  otpChallenges?: Prisma.OtpChallengeUncheckedCreateNestedManyWithoutUserInput
+  appAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutUserInput
+  consents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutUserInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedCreateNestedManyWithoutUserInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUncheckedCreateNestedManyWithoutUserInput
+  securityAuditLogs?: Prisma.SecurityAuditLogUncheckedCreateNestedManyWithoutUserInput
+  loginHistory?: Prisma.LoginHistoryUncheckedCreateNestedManyWithoutUserInput
+  securitySettings?: Prisma.UserSecuritySettingUncheckedCreateNestedOneWithoutUserInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutDeveloperAuditLogsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutDeveloperAuditLogsInput, Prisma.UserUncheckedCreateWithoutDeveloperAuditLogsInput>
+}
+
+export type UserUpsertWithoutDeveloperAuditLogsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutDeveloperAuditLogsInput, Prisma.UserUncheckedUpdateWithoutDeveloperAuditLogsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutDeveloperAuditLogsInput, Prisma.UserUncheckedCreateWithoutDeveloperAuditLogsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutDeveloperAuditLogsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutDeveloperAuditLogsInput, Prisma.UserUncheckedUpdateWithoutDeveloperAuditLogsInput>
+}
+
+export type UserUpdateWithoutDeveloperAuditLogsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  opastarEmail?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.StringFieldUpdateOperationsInput | string
+  birthDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  gender?: Prisma.NullableEnumGenderTypeFieldUpdateOperationsInput | $Enums.GenderType | null
+  customGender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  locale?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  acceptedTermsVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  acceptedTermsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletionGraceEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usernameRecord?: Prisma.UsernameUpdateOneWithoutUserNestedInput
+  passwordCredential?: Prisma.PasswordCredentialUpdateOneWithoutUserNestedInput
+  emails?: Prisma.UserEmailUpdateManyWithoutUserNestedInput
+  devices?: Prisma.DeviceUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  mfaMethods?: Prisma.MfaMethodUpdateManyWithoutUserNestedInput
+  passkeys?: Prisma.PasskeyUpdateManyWithoutUserNestedInput
+  verificationTokens?: Prisma.VerificationTokenUpdateManyWithoutUserNestedInput
+  recoveryTokens?: Prisma.RecoveryTokenUpdateManyWithoutUserNestedInput
+  otpChallenges?: Prisma.OtpChallengeUpdateManyWithoutUserNestedInput
+  appAccess?: Prisma.UserAppAccessUpdateManyWithoutUserNestedInput
+  consents?: Prisma.UserConsentUpdateManyWithoutUserNestedInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUpdateManyWithoutUserNestedInput
+  securityAuditLogs?: Prisma.SecurityAuditLogUpdateManyWithoutUserNestedInput
+  loginHistory?: Prisma.LoginHistoryUpdateManyWithoutUserNestedInput
+  securitySettings?: Prisma.UserSecuritySettingUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutDeveloperAuditLogsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  opastarEmail?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.StringFieldUpdateOperationsInput | string
+  birthDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  gender?: Prisma.NullableEnumGenderTypeFieldUpdateOperationsInput | $Enums.GenderType | null
+  customGender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  locale?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  acceptedTermsVersion?: Prisma.StringFieldUpdateOperationsInput | string
+  acceptedTermsAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletionGraceEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  usernameRecord?: Prisma.UsernameUncheckedUpdateOneWithoutUserNestedInput
+  passwordCredential?: Prisma.PasswordCredentialUncheckedUpdateOneWithoutUserNestedInput
+  emails?: Prisma.UserEmailUncheckedUpdateManyWithoutUserNestedInput
+  devices?: Prisma.DeviceUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  mfaMethods?: Prisma.MfaMethodUncheckedUpdateManyWithoutUserNestedInput
+  passkeys?: Prisma.PasskeyUncheckedUpdateManyWithoutUserNestedInput
+  verificationTokens?: Prisma.VerificationTokenUncheckedUpdateManyWithoutUserNestedInput
+  recoveryTokens?: Prisma.RecoveryTokenUncheckedUpdateManyWithoutUserNestedInput
+  otpChallenges?: Prisma.OtpChallengeUncheckedUpdateManyWithoutUserNestedInput
+  appAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutUserNestedInput
+  consents?: Prisma.UserConsentUncheckedUpdateManyWithoutUserNestedInput
+  authorizationCodes?: Prisma.OAuthAuthorizationCodeUncheckedUpdateManyWithoutUserNestedInput
+  refreshTokens?: Prisma.OAuthRefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+  securityAuditLogs?: Prisma.SecurityAuditLogUncheckedUpdateManyWithoutUserNestedInput
+  loginHistory?: Prisma.LoginHistoryUncheckedUpdateManyWithoutUserNestedInput
+  securitySettings?: Prisma.UserSecuritySettingUncheckedUpdateOneWithoutUserNestedInput
+  developerOwner?: Prisma.DeveloperOwnerUncheckedUpdateOneWithoutUserNestedInput
 }
 
 
@@ -3886,6 +4416,7 @@ export type UserCountOutputType = {
   refreshTokens: number
   securityAuditLogs: number
   loginHistory: number
+  developerAuditLogs: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3903,6 +4434,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   refreshTokens?: boolean | UserCountOutputTypeCountRefreshTokensArgs
   securityAuditLogs?: boolean | UserCountOutputTypeCountSecurityAuditLogsArgs
   loginHistory?: boolean | UserCountOutputTypeCountLoginHistoryArgs
+  developerAuditLogs?: boolean | UserCountOutputTypeCountDeveloperAuditLogsArgs
 }
 
 /**
@@ -4013,6 +4545,13 @@ export type UserCountOutputTypeCountLoginHistoryArgs<ExtArgs extends runtime.Typ
   where?: Prisma.LoginHistoryWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountDeveloperAuditLogsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.DeveloperAuditLogWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -4051,6 +4590,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   securityAuditLogs?: boolean | Prisma.User$securityAuditLogsArgs<ExtArgs>
   loginHistory?: boolean | Prisma.User$loginHistoryArgs<ExtArgs>
   securitySettings?: boolean | Prisma.User$securitySettingsArgs<ExtArgs>
+  developerOwner?: boolean | Prisma.User$developerOwnerArgs<ExtArgs>
+  developerAuditLogs?: boolean | Prisma.User$developerAuditLogsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -4139,6 +4680,8 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   securityAuditLogs?: boolean | Prisma.User$securityAuditLogsArgs<ExtArgs>
   loginHistory?: boolean | Prisma.User$loginHistoryArgs<ExtArgs>
   securitySettings?: boolean | Prisma.User$securitySettingsArgs<ExtArgs>
+  developerOwner?: boolean | Prisma.User$developerOwnerArgs<ExtArgs>
+  developerAuditLogs?: boolean | Prisma.User$developerAuditLogsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -4164,6 +4707,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     securityAuditLogs: Prisma.$SecurityAuditLogPayload<ExtArgs>[]
     loginHistory: Prisma.$LoginHistoryPayload<ExtArgs>[]
     securitySettings: Prisma.$UserSecuritySettingPayload<ExtArgs> | null
+    developerOwner: Prisma.$DeveloperOwnerPayload<ExtArgs> | null
+    developerAuditLogs: Prisma.$DeveloperAuditLogPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -4596,6 +5141,8 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   securityAuditLogs<T extends Prisma.User$securityAuditLogsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$securityAuditLogsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SecurityAuditLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   loginHistory<T extends Prisma.User$loginHistoryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$loginHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LoginHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   securitySettings<T extends Prisma.User$securitySettingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$securitySettingsArgs<ExtArgs>>): Prisma.Prisma__UserSecuritySettingClient<runtime.Types.Result.GetResult<Prisma.$UserSecuritySettingPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  developerOwner<T extends Prisma.User$developerOwnerArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$developerOwnerArgs<ExtArgs>>): Prisma.Prisma__DeveloperOwnerClient<runtime.Types.Result.GetResult<Prisma.$DeveloperOwnerPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  developerAuditLogs<T extends Prisma.User$developerAuditLogsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$developerAuditLogsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DeveloperAuditLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -5427,6 +5974,49 @@ export type User$securitySettingsArgs<ExtArgs extends runtime.Types.Extensions.I
    */
   include?: Prisma.UserSecuritySettingInclude<ExtArgs> | null
   where?: Prisma.UserSecuritySettingWhereInput
+}
+
+/**
+ * User.developerOwner
+ */
+export type User$developerOwnerArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the DeveloperOwner
+   */
+  select?: Prisma.DeveloperOwnerSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the DeveloperOwner
+   */
+  omit?: Prisma.DeveloperOwnerOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.DeveloperOwnerInclude<ExtArgs> | null
+  where?: Prisma.DeveloperOwnerWhereInput
+}
+
+/**
+ * User.developerAuditLogs
+ */
+export type User$developerAuditLogsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the DeveloperAuditLog
+   */
+  select?: Prisma.DeveloperAuditLogSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the DeveloperAuditLog
+   */
+  omit?: Prisma.DeveloperAuditLogOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.DeveloperAuditLogInclude<ExtArgs> | null
+  where?: Prisma.DeveloperAuditLogWhereInput
+  orderBy?: Prisma.DeveloperAuditLogOrderByWithRelationInput | Prisma.DeveloperAuditLogOrderByWithRelationInput[]
+  cursor?: Prisma.DeveloperAuditLogWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.DeveloperAuditLogScalarFieldEnum | Prisma.DeveloperAuditLogScalarFieldEnum[]
 }
 
 /**

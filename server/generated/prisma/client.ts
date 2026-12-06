@@ -144,3 +144,18 @@ export type LoginHistory = Prisma.LoginHistoryModel
  * 
  */
 export type UserSecuritySetting = Prisma.UserSecuritySettingModel
+/**
+ * Model DeveloperOwner
+ * 
+ */
+export type DeveloperOwner = Prisma.DeveloperOwnerModel
+/**
+ * Model OAuthClientCredential
+ * 
+ */
+export type OAuthClientCredential = Prisma.OAuthClientCredentialModel
+/**
+ * Model DeveloperAuditLog
+ * 
+ */
+export type DeveloperAuditLog = Prisma.DeveloperAuditLogModel

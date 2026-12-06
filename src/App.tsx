@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './design/ThemeContext';
 import { ToastProvider } from './design/components/Toast';
@@ -6,7 +6,11 @@ import { LogoFilterDefs } from './design/components/Logo';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthDraftProvider } from './context/AuthDraftContext';
 import { ErrorBoundary } from './design/components/ErrorBoundary';
-import { resolveSafeReturnPath } from './lib/navigationPolicy';
+import {
+  extractSafeReturnPath,
+  isServerOAuthNavigationPath,
+  shouldBypassAutoRedirectOnSignIn,
+} from './lib/navigationPolicy';
 
 import { SignInPage } from './pages/public/SignInPage';
 import { RegisterPage } from './pages/public/RegisterPage';
@@ -32,13 +36,29 @@ import { TermsPage } from './pages/legal/TermsPage';
 import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { AcceptableUsePage } from './pages/legal/AcceptableUsePage';
 
+import { DeveloperOverviewPage } from './pages/developer/DeveloperOverviewPage';
+import { DeveloperAppsPage } from './pages/developer/DeveloperAppsPage';
+import { DeveloperAppCreatePage } from './pages/developer/DeveloperAppCreatePage';
+import { DeveloperAppDetailPage } from './pages/developer/DeveloperAppDetailPage';
+import { DeveloperAuditPage } from './pages/developer/DeveloperAuditPage';
+
+function ServerOAuthRedirect({ to }: { to: string }) {
+  useEffect(() => {
+    window.location.assign(to);
+  }, [to]);
+  return null;
+}
+
 function PublicAuthRoute({ children }: { children: React.ReactElement }) {
   const { loading, signedIn } = useAuth();
   const location = useLocation();
 
-  if (!loading && signedIn) {
-    const rawFrom = (location.state as { from?: unknown } | null)?.from;
-    return <Navigate to={resolveSafeReturnPath(rawFrom, '/account')} replace />;
+  if (!loading && signedIn && !shouldBypassAutoRedirectOnSignIn(location)) {
+    const returnTo = extractSafeReturnPath(location, '/account');
+    if (isServerOAuthNavigationPath(returnTo)) {
+      return <ServerOAuthRedirect to={returnTo} />;
+    }
+    return <Navigate to={returnTo} replace />;
   }
 
   return children;
@@ -150,6 +170,13 @@ export default function App() {
                   <Route path="/account/products" element={<ProductsPage />} />
                   <Route path="/account/privacy" element={<PrivacyPage />} />
                   <Route path="/account/preferences" element={<PreferencesPage />} />
+
+                  {/* Owner-Only Developer Console Routes */}
+                  <Route path="/developer" element={<DeveloperOverviewPage />} />
+                  <Route path="/developer/apps" element={<DeveloperAppsPage />} />
+                  <Route path="/developer/apps/new" element={<DeveloperAppCreatePage />} />
+                  <Route path="/developer/apps/:clientId" element={<DeveloperAppDetailPage />} />
+                  <Route path="/developer/audit" element={<DeveloperAuditPage />} />
 
                   {/* 404 Catch-all */}
                   <Route path="*" element={<ErrorPage kind="not-found" />} />
