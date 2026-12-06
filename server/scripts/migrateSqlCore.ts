@@ -91,7 +91,9 @@ export async function applyPendingSqlMigrations(
     );
 
     try {
+      // Execute entire migration file as a single multi-statement block
       await pool.query(entry.sql);
+
       await pool.query(
         `
           UPDATE "public"."_prisma_migrations"
