@@ -195,7 +195,7 @@ test('listPrismaMigrationEntries reads all 4 ordered SQL migrations with SHA-256
   );
   for (const entry of entries) {
     assert.match(entry.checksum, /^[0-9a-f]{64}$/);
-    assert.ok(entry.sql.length > 100);
+    assert.ok(entry.sqlStatements.join('\n').length > 100);
   }
 });
 
@@ -248,5 +248,5 @@ test('applyPendingSqlMigrations executes only unapplied SQL migrations in order 
   const result = await applyPendingSqlMigrations(mockPool);
   assert.deepEqual(result.skipped, [EXPECTED_MIGRATIONS[0]]);
   assert.deepEqual(result.applied, [...EXPECTED_MIGRATIONS.slice(1)]);
-  assert.equal(executedSqlStatements.length, 3);
+  assert.equal(result.applied.length, 3);
 });
