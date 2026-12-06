@@ -42,28 +42,67 @@ export function listPrismaMigrationEntries(
 export function splitSqlFileIntoStatements(sql: string): string[] {
   const statements: string[] = [];
   let current = '';
-  let inDollarQuote = false;
-  const lines = sql.split('\n');
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('--') && !inDollarQuote) {
+  let inSingleQuote = false;
+  let activeDollarTag: string | null = null;
+
+  let i = 0;
+  while (i < sql.length) {
+    const char = sql[i];
+    const nextChar = sql[i + 1];
+
+    // Single-line comment: ignore until newline if not inside single quote or dollar quote
+    if (!inSingleQuote && !activeDollarTag && char === '-' && nextChar === '-') {
+      const nextNewline = sql.indexOf('\n', i);
+      if (nextNewline === -1) break;
+      i = nextNewline + 1;
       continue;
     }
-    const dollarMatches = line.match(/\$\$/g);
-    if (dollarMatches) {
-      for (const _m of dollarMatches) {
-        inDollarQuote = !inDollarQuote;
+
+    // Single quote handling (standard SQL literals)
+    if (!activeDollarTag && char === "'") {
+      if (inSingleQuote && nextChar === "'") {
+        current += "''";
+        i += 2;
+        continue;
+      }
+      inSingleQuote = !inSingleQuote;
+      current += char;
+      i++;
+      continue;
+    }
+
+    // PostgreSQL dollar-quoting ($...$ or $tag$...$tag$)
+    if (!inSingleQuote && char === '$') {
+      const rest = sql.slice(i);
+      const match = rest.match(/^\$([a-zA-Z0-9_]*)\$/);
+      if (match) {
+        const tag = match[0];
+        if (!activeDollarTag) {
+          activeDollarTag = tag;
+        } else if (activeDollarTag === tag) {
+          activeDollarTag = null;
+        }
+        current += tag;
+        i += tag.length;
+        continue;
       }
     }
-    current += line + '\n';
-    if (!inDollarQuote && trimmed.endsWith(';')) {
-      const stmt = current.trim();
-      if (stmt) {
-        statements.push(stmt);
+
+    // Statement boundary: semicolon outside single quotes and dollar quotes
+    if (!inSingleQuote && !activeDollarTag && char === ';') {
+      const trimmed = current.trim();
+      if (trimmed) {
+        statements.push(trimmed);
       }
       current = '';
+      i++;
+      continue;
     }
+
+    current += char;
+    i++;
   }
+
   const leftover = current.trim();
   if (leftover) {
     statements.push(leftover);
