@@ -9,6 +9,12 @@ export interface SqlMigrationEntry {
   checksum: string;
 }
 
+export type MigrationProgressEvent =
+  | { stage: 'start'; total: number }
+  | { stage: 'skipped'; migrationName: string }
+  | { stage: 'applying'; migrationName: string; count: number; total: number; statementsCount: number }
+  | { stage: 'applied'; migrationName: string };
+
 export function listPrismaMigrationEntries(
   migrationsDir: string = path.resolve(process.cwd(), 'prisma', 'migrations')
 ): SqlMigrationEntry[] {
@@ -69,7 +75,7 @@ export function isIgnorableDuplicateError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const err = error as { code?: string; message?: string };
   if (err.code === '42710') return true; // duplicate_object (type, constraint, trigger)
-  if (err.code === '42P07') return true; // duplicate_table (relation or index already exists)
+  if (err.code === '42P07') return true; // duplicate_table (table or relation/index already exists)
   if (err.code === '42701') return true; // duplicate_column
   if (typeof err.message === 'string') {
     const msg = err.message.toLowerCase();
@@ -101,10 +107,13 @@ export async function ensurePrismaMigrationsTable(pool: QueryablePool): Promise<
 
 export async function applyPendingSqlMigrations(
   pool: QueryablePool,
-  migrationsDir: string = path.resolve(process.cwd(), 'prisma', 'migrations')
+  migrationsDir: string = path.resolve(process.cwd(), 'prisma', 'migrations'),
+  onProgress?: (event: MigrationProgressEvent) => void
 ): Promise<{ applied: string[]; skipped: string[] }> {
   const entries = listPrismaMigrationEntries(migrationsDir);
   await ensurePrismaMigrationsTable(pool);
+
+  onProgress?.({ stage: 'start', total: entries.length });
 
   const existingRes = await pool.query<{
     migration_name: string;
@@ -124,11 +133,22 @@ export async function applyPendingSqlMigrations(
   const applied: string[] = [];
   const skipped: string[] = [];
 
+  let count = 0;
   for (const entry of entries) {
+    count++;
     if (appliedSet.has(entry.name)) {
       skipped.push(entry.name);
+      onProgress?.({ stage: 'skipped', migrationName: entry.name });
       continue;
     }
+
+    onProgress?.({
+      stage: 'applying',
+      migrationName: entry.name,
+      count,
+      total: entries.length,
+      statementsCount: entry.sqlStatements.length,
+    });
 
     // Clean up any previously failed/partial attempt record for this migration
     await pool
@@ -172,6 +192,7 @@ export async function applyPendingSqlMigrations(
         [migrationId, entry.sqlStatements.length]
       );
       applied.push(entry.name);
+      onProgress?.({ stage: 'applied', migrationName: entry.name });
     } catch (error) {
       const errMessage = error instanceof Error ? error.message : String(error);
       await pool
