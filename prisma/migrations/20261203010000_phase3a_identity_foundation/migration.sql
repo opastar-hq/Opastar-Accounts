@@ -280,7 +280,7 @@ SELECT
     "created_at",
     CURRENT_TIMESTAMP
 FROM "recovery_emails"
-ON CONFLICT ("email") DO NOTHING;
+ON CONFLICT ((LOWER("email"))) DO NOTHING;
 
 INSERT INTO "user_emails" (
     "id",
