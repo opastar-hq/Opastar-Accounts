@@ -74,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     userRef.current = nextUser;
     setUser(nextUser);
     if (nextUser) {
+      setLoading(false);
       setSessionInvalidated(false);
       if (!wasSignedIn && nextUser.emailVerified) {
         broadcastCrossTabAuthEvent('signed-in');
@@ -199,8 +200,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!snapshot || !snapshot.emailVerified) {
         if (!cancelled) {
-          userRef.current = null;
-          setUser(null);
+          if (!userRef.current) {
+            setUser(null);
+          }
           setLoading(false);
         }
         return;

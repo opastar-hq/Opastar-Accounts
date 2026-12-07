@@ -8,13 +8,14 @@ import {
 } from '../../src/services/registrationValidation.ts';
 import type { ServerConfig } from '../config.ts';
 import { hashSessionToken } from '../middleware/requireAuth.ts';
-import type { UserDirectoryPort } from '../ports/userDirectory.ts';
+import { PostgresUserDirectory, type UserDirectoryPort } from '../ports/userDirectory.ts';
 import {
   generateOpaqueToken,
   hashPasswordArgon2id,
   hmacSha256Hex,
   verifyPasswordArgon2id,
 } from './cryptoService.ts';
+import type { Prisma } from '../generated/prisma/client.ts';
 import type { DatabaseService } from './databaseService.ts';
 import type { OtpSecurityStore } from './otpStore.ts';
 import {
@@ -135,6 +136,16 @@ export class AuthService {
     }
   }
 
+  private runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    if (typeof (this.databaseService as { withTransaction?: unknown }).withTransaction === 'function') {
+      return this.databaseService.withTransaction(fn);
+    }
+    return this.databaseService.getClient().$transaction(fn, {
+      maxWait: 10_000,
+      timeout: 15_000,
+    });
+  }
+
   async checkUsernameAvailability(rawUsername: string): Promise<{ available: boolean }> {
     this.ensureDatabaseConfigured();
 
@@ -205,7 +216,7 @@ export class AuthService {
 
     let createdUserId = '';
     try {
-      const created = await prisma.$transaction(async (tx) => {
+      const created = await this.runTransaction(async (tx) => {
         const user = await tx.user.create({
           data: {
             ...userPayload,
@@ -366,8 +377,37 @@ export class AuthService {
         : 'recovery_email'
       : 'username';
 
-    const resolved = await this.userDirectory.resolveByIdentifier(trimmedIdentifier);
-    if (!resolved) {
+    let userRecord = await this.lookupUserForSignInFast(trimmedIdentifier);
+
+    if (userRecord === undefined) {
+      const resolved = await this.userDirectory.resolveByIdentifier(trimmedIdentifier);
+      if (!resolved) {
+        userRecord = null;
+      } else {
+        userRecord = await prisma.user.findUnique({
+          where: { id: resolved.uid },
+          select: {
+            ...SAFE_USER_PROFILE_SELECT,
+            status: true,
+            deletionGraceEndsAt: true,
+            passwordCredential: {
+              select: {
+                passwordHash: true,
+                failedAttempts: true,
+                lockedUntil: true,
+              },
+            },
+            mfaMethods: {
+              where: { methodType: 'totp', isEnabled: true },
+              take: 1,
+              select: { id: true },
+            },
+          },
+        });
+      }
+    }
+
+    if (!userRecord) {
       // Equalize timing on unknown account
       const dummyHash = await getDummyPasswordHash();
       await verifyPasswordArgon2id(dummyHash, rawPassword);
@@ -378,28 +418,7 @@ export class AuthService {
       );
     }
 
-    const userRecord = await prisma.user.findUnique({
-      where: { id: resolved.uid },
-      select: {
-        ...SAFE_USER_PROFILE_SELECT,
-        status: true,
-        deletionGraceEndsAt: true,
-        passwordCredential: {
-          select: {
-            passwordHash: true,
-            failedAttempts: true,
-            lockedUntil: true,
-          },
-        },
-        mfaMethods: {
-          where: { methodType: 'totp', isEnabled: true },
-          take: 1,
-          select: { id: true },
-        },
-      },
-    });
-
-    if (!userRecord || !userRecord.passwordCredential) {
+    if (!userRecord.passwordCredential) {
       throw new DomainServiceError(
         401,
         'INVALID_CREDENTIALS',
@@ -513,11 +532,17 @@ export class AuthService {
       });
     }
 
+    const needsFailureReset =
+      userRecord.passwordCredential.failedAttempts > 0 ||
+      userRecord.passwordCredential.lockedUntil !== null;
+
     if (emailVerified && hasTotpEnabled) {
-      await prisma.passwordCredential.update({
-        where: { userId: userRecord.id },
-        data: { failedAttempts: 0, lockedUntil: null },
-      });
+      if (needsFailureReset) {
+        await prisma.passwordCredential.update({
+          where: { userId: userRecord.id },
+          data: { failedAttempts: 0, lockedUntil: null },
+        });
+      }
 
       const challengeToken = this.signMfaChallengeToken({
         uid: userRecord.id,
@@ -547,7 +572,7 @@ export class AuthService {
       identifierType,
       authMethods: ['pwd'],
       sessionMaxAgeMs,
-      resetFailures: true,
+      resetFailures: needsFailureReset,
     });
 
     const profile = mapSafeUserRowToProfile(userRecord);
@@ -761,6 +786,118 @@ export class AuthService {
     };
   }
 
+  private async lookupUserForSignInFast(trimmedIdentifier: string) {
+    const hasPool =
+      typeof (this.databaseService as { getPool?: unknown }).getPool === 'function';
+    if (!hasPool || !(this.userDirectory instanceof PostgresUserDirectory)) {
+      return undefined;
+    }
+
+    const normalized = trimmedIdentifier.trim().toLowerCase();
+    if (!normalized) return null;
+
+    const whereClause = normalized.includes('@')
+      ? normalized.endsWith('@opastar.com')
+        ? `u.opastar_email = $1 AND u.status = 'active' AND un.username IS NOT NULL`
+        : `EXISTS (
+             SELECT 1 FROM user_emails ue_match
+             WHERE ue_match.user_id = u.id AND ue_match.email = $1
+           ) AND u.status = 'active' AND un.username IS NOT NULL`
+      : `un.username = $1 AND un.status = 'active' AND u.status = 'active'`;
+
+    const sql = `
+      SELECT
+        u.id,
+        u.opastar_email,
+        u.display_name,
+        u.avatar_url,
+        u.phone,
+        u.phone_verified_at,
+        u.created_at,
+        u.status,
+        u.deletion_grace_ends_at,
+        un.username,
+        pe.email AS primary_email,
+        pe.verified_at AS primary_email_verified_at,
+        pc.password_hash,
+        pc.failed_attempts,
+        pc.locked_until,
+        mfa.id AS totp_method_id
+      FROM users u
+      LEFT JOIN usernames un ON un.user_id = u.id
+      LEFT JOIN LATERAL (
+        SELECT email, verified_at
+        FROM user_emails
+        WHERE user_id = u.id AND is_primary = true
+        LIMIT 1
+      ) pe ON true
+      LEFT JOIN password_credentials pc ON pc.user_id = u.id
+      LEFT JOIN LATERAL (
+        SELECT id
+        FROM mfa_methods
+        WHERE user_id = u.id AND method_type = 'totp' AND is_enabled = true
+        LIMIT 1
+      ) mfa ON true
+      WHERE ${whereClause}
+      LIMIT 1;
+    `;
+
+    const pool = this.databaseService.getPool();
+    const res = await pool.query<{
+      id: string;
+      opastar_email: string;
+      display_name: string;
+      avatar_url: string | null;
+      phone: string | null;
+      phone_verified_at: Date | string | null;
+      created_at: Date | string;
+      status: string;
+      deletion_grace_ends_at: Date | string | null;
+      username: string | null;
+      primary_email: string | null;
+      primary_email_verified_at: Date | string | null;
+      password_hash: string | null;
+      failed_attempts: number | null;
+      locked_until: Date | string | null;
+      totp_method_id: string | null;
+    }>(sql, [normalized]);
+
+    const row = res.rows[0];
+    if (!row) return null;
+
+    const toDateOrNull = (v: Date | string | null): Date | null =>
+      v === null || v === undefined ? null : v instanceof Date ? v : new Date(v);
+
+    return {
+      id: row.id,
+      opastarEmail: row.opastar_email,
+      displayName: row.display_name,
+      avatarUrl: row.avatar_url,
+      phone: row.phone,
+      phoneVerifiedAt: toDateOrNull(row.phone_verified_at),
+      createdAt: toDateOrNull(row.created_at) ?? new Date(),
+      status: row.status as 'active' | 'locked' | 'suspended' | 'deleted',
+      deletionGraceEndsAt: toDateOrNull(row.deletion_grace_ends_at),
+      usernameRecord: row.username ? { username: row.username } : null,
+      emails: row.primary_email
+        ? [
+            {
+              email: row.primary_email,
+              verifiedAt: toDateOrNull(row.primary_email_verified_at),
+            },
+          ]
+        : [],
+      passwordCredential: row.password_hash
+        ? {
+            passwordHash: row.password_hash,
+            failedAttempts: Number(row.failed_attempts ?? 0),
+            lockedUntil: toDateOrNull(row.locked_until),
+          }
+        : null,
+      mfaMethods: row.totp_method_id ? [{ id: row.totp_method_id }] : [],
+    };
+  }
+
   private async createAuthenticatedSession(params: {
     userId: string;
     rememberDevice: boolean;
@@ -770,13 +907,12 @@ export class AuthService {
     sessionMaxAgeMs: number;
     resetFailures: boolean;
   }): Promise<string> {
-    const prisma = this.databaseService.getClient();
     const rawSessionToken = generateOpaqueToken(32);
     const tokenHash = hashSessionToken(this.config.sessionSecret, rawSessionToken);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + params.sessionMaxAgeMs);
 
-    await prisma.$transaction(async (tx) => {
+    await this.runTransaction(async (tx) => {
       if (params.resetFailures) {
         await tx.passwordCredential.update({
           where: { userId: params.userId },
@@ -822,43 +958,43 @@ export class AuthService {
         select: { id: true },
       });
 
-      await tx.session.create({
-        data: {
-          userId: params.userId,
-          deviceId: device.id,
-          tokenHash,
-          ipAddress: params.deviceCtx.ipAddress,
-          userAgent: params.deviceCtx.userAgent,
-          authMethods: params.authMethods,
-          lastReauthAt: now,
-          lastActiveAt: now,
-          expiresAt,
-        },
-      });
-
-      await tx.loginHistory.create({
-        data: {
-          userId: params.userId,
-          deviceId: device.id,
-          identifierType: params.identifierType,
-          authMethod: params.authMethods.join('+'),
-          outcome: 'success',
-          ipAddress: params.deviceCtx.ipAddress,
-          userAgent: params.deviceCtx.userAgent,
-        },
-      });
-
-      await tx.securityAuditLog.create({
-        data: {
-          userId: params.userId,
-          actorType: 'user',
-          eventType: 'Signed in',
-          outcome: 'Success',
-          ipAddress: params.deviceCtx.ipAddress,
-          userAgent: params.deviceCtx.userAgent,
-          deviceSummary: params.deviceCtx.deviceName,
-        },
-      });
+      await Promise.all([
+        tx.session.create({
+          data: {
+            userId: params.userId,
+            deviceId: device.id,
+            tokenHash,
+            ipAddress: params.deviceCtx.ipAddress,
+            userAgent: params.deviceCtx.userAgent,
+            authMethods: params.authMethods,
+            lastReauthAt: now,
+            lastActiveAt: now,
+            expiresAt,
+          },
+        }),
+        tx.loginHistory.create({
+          data: {
+            userId: params.userId,
+            deviceId: device.id,
+            identifierType: params.identifierType,
+            authMethod: params.authMethods.join('+'),
+            outcome: 'success',
+            ipAddress: params.deviceCtx.ipAddress,
+            userAgent: params.deviceCtx.userAgent,
+          },
+        }),
+        tx.securityAuditLog.create({
+          data: {
+            userId: params.userId,
+            actorType: 'user',
+            eventType: 'Signed in',
+            outcome: 'Success',
+            ipAddress: params.deviceCtx.ipAddress,
+            userAgent: params.deviceCtx.userAgent,
+            deviceSummary: params.deviceCtx.deviceName,
+          },
+        }),
+      ]);
     });
 
     return rawSessionToken;
@@ -1070,7 +1206,7 @@ export class AuthService {
     const now = new Date();
     const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
 
-    const updatedUser = await prisma.$transaction(async (tx) => {
+    const updatedUser = await this.runTransaction(async (tx) => {
       await tx.userEmail.updateMany({
         where: { userId, isPrimary: true, verifiedAt: null },
         data: { verifiedAt: now },
@@ -1144,7 +1280,7 @@ export class AuthService {
       );
     }
 
-    const updatedUser = await prisma.$transaction(async (tx) => {
+    const updatedUser = await this.runTransaction(async (tx) => {
       const consumed = await tx.verificationToken.updateMany({
         where: {
           id: tokenRecord.id,
@@ -1330,7 +1466,7 @@ export class AuthService {
 
     const passwordHash = await hashPasswordArgon2id(params.newPassword);
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await this.runTransaction(async (tx) => {
       const consumed = await tx.recoveryToken.updateMany({
         where: {
           id: record.id,

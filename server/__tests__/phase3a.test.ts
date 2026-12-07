@@ -458,6 +458,54 @@ test('PostgresRateLimitStore retries transient cold-start/conflict errors and cr
   const second = await invoke();
   assert.equal(second.nextCalled, false);
   assert.equal(second.status, 429);
+
+  const poolQueries: Array<{ sql: string; params: unknown[] }> = [];
+  const baseMsForPool = 1_700_000_000_000;
+  const poolDb = {
+    getPool: () => ({
+      query: async (sql: string, params: unknown[]) => {
+        poolQueries.push({ sql, params });
+        const countSoFar = poolQueries.length;
+        if (countSoFar <= 2) {
+          return {
+            rows: [
+              {
+                prev_count: countSoFar - 1,
+                oldest_ts: countSoFar === 1 ? null : String(baseMsForPool),
+                next_timestamps:
+                  countSoFar === 1
+                    ? [String(baseMsForPool)]
+                    : [String(baseMsForPool), String(baseMsForPool + 1000)],
+                inserted: countSoFar === 1,
+              },
+            ],
+          };
+        }
+        return {
+          rows: [
+            {
+              prev_count: 2,
+              oldest_ts: String(baseMsForPool),
+              next_timestamps: [String(baseMsForPool), String(baseMsForPool + 1000)],
+              inserted: false,
+            },
+          ],
+        };
+      },
+    }),
+  } as unknown as DatabaseService;
+
+  const poolStore = new PostgresRateLimitStore(poolDb);
+  const p1 = await poolStore.consume('auth_signin:pool-ip', 2, 60, baseMsForPool);
+  const p2 = await poolStore.consume('auth_signin:pool-ip', 2, 60, baseMsForPool + 1000);
+  const p3 = await poolStore.consume('auth_signin:pool-ip', 2, 60, baseMsForPool + 2000);
+  assert.equal(p1.allowed, true);
+  assert.equal(p1.remaining, 1);
+  assert.equal(p2.allowed, true);
+  assert.equal(p2.remaining, 0);
+  assert.equal(p3.allowed, false);
+  assert.equal(p3.retryAfterSeconds, 58);
+  assert.equal(poolQueries.length, 3);
 });
 
 // -----------------------------------------------------------------------------

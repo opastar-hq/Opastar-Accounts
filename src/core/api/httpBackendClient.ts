@@ -74,20 +74,48 @@ export class HttpBackendApiClient implements BackendApiClient {
       }
     }
 
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = globalThis.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 25_000);
+
+    const externalSignal = options.signal;
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+
     let response: Response;
     try {
       response = await fetch(targetUrl, {
         method: options.method,
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: options.signal,
+        signal: controller.signal,
         credentials: 'include',
       });
     } catch {
+      if (timedOut) {
+        throw new ServiceError(
+          'SERVICE_UNAVAILABLE',
+          'The server took too long to respond. Please try again in a moment.'
+        );
+      }
       throw new ServiceError(
         'NETWORK_ERROR',
         'Unable to reach the backend service. Check your connection and try again.'
       );
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
 
     const requestId = response.headers.get('x-request-id') || undefined;

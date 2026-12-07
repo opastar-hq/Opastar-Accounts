@@ -52,7 +52,7 @@ export class ResendTransport implements EmailTransport {
     }
 
     try {
-      const response = await this.client.emails.send({
+      const sendPromise = this.client.emails.send({
         from: message.from || this.defaultFromEmail,
         to: message.to,
         subject: message.subject,
@@ -60,6 +60,15 @@ export class ResendTransport implements EmailTransport {
         text: message.text,
         ...(message.replyTo ? { replyTo: message.replyTo } : {}),
       });
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error('Resend API request timed out after 8000ms'));
+        }, 8_000);
+        timer.unref?.();
+      });
+
+      const response = await Promise.race([sendPromise, timeoutPromise]);
 
       if (response.error) {
         console.error(
