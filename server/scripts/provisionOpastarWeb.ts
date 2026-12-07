@@ -1,18 +1,23 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import { DatabaseService } from '../services/databaseService.ts';
 import { hashPasswordArgon2id } from '../services/cryptoService.ts';
 
+function readSecretFromArgs(): string | undefined {
+  const arg = process.argv.find((item) => item.startsWith('--secret='));
+  if (!arg) return undefined;
+  const val = arg.slice('--secret='.length).trim();
+  return val || undefined;
+}
+
 async function provisionOpastarWebClientSecret(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const rawSecret = process.env.OPASTAR_WEB_CLIENT_SECRET?.trim();
+  const explicitSecret = readSecretFromArgs();
+  const generatedNew = !explicitSecret;
+  const rawSecret = explicitSecret || crypto.randomBytes(32).toString('hex');
 
   if (!databaseUrl) {
     console.error('[provision] Error: DATABASE_URL environment variable is missing or empty.');
-    process.exit(1);
-  }
-
-  if (!rawSecret) {
-    console.error('[provision] Error: OPASTAR_WEB_CLIENT_SECRET environment variable is missing or empty.');
     process.exit(1);
   }
 
@@ -38,7 +43,9 @@ async function provisionOpastarWebClientSecret(): Promise<void> {
     });
 
     if (!existing) {
-      console.error('[provision] Error: OAuth client "opastar-web" was not found in the database. Ensure database seeds or migrations have been initialized first.');
+      console.error(
+        '[provision] Error: OAuth client "opastar-web" was not found in the database. Ensure database seeds or migrations have been initialized first.'
+      );
       await db.disconnect();
       process.exit(1);
     }
@@ -77,11 +84,16 @@ async function provisionOpastarWebClientSecret(): Promise<void> {
     console.log('Provisioning status: SUCCESS');
     console.log('Hash algorithm: Argon2id');
     console.log('Database field updated: "clientSecretHash"');
-    console.log('Whether any other database fields were modified: NO');
+    if (generatedNew) {
+      console.log(`Generated Client Secret (save once): ${rawSecret}`);
+    }
     process.exit(0);
   } catch (err) {
     await db.disconnect().catch(() => {});
-    console.error('[provision] Failed securely provisioning client secret:', err instanceof Error ? err.message : String(err));
+    console.error(
+      '[provision] Failed securely provisioning client secret:',
+      err instanceof Error ? err.message : String(err)
+    );
     process.exit(1);
   }
 }

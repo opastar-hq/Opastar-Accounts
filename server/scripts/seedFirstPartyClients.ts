@@ -3,6 +3,13 @@ import { hashPasswordArgon2id } from '../services/cryptoService.ts';
 import { DatabaseService } from '../services/databaseService.ts';
 import { seedOAuthClients } from '../services/oauthClientSeed.ts';
 
+function readCliArgValue(prefix: string): string | undefined {
+  const match = process.argv.find((arg) => arg.startsWith(prefix));
+  if (!match) return undefined;
+  const value = match.slice(prefix.length).trim();
+  return value || undefined;
+}
+
 async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (!databaseUrl) {
@@ -13,8 +20,8 @@ async function main(): Promise<void> {
   const includeLocalDevRedirects = process.argv.includes('--include-local-dev');
 
   // Check if user requested a specific client (e.g. --only=opastar-web or --client=opastar-web)
-  const explicitOnly = process.argv.find((arg) => arg.startsWith('--only='))?.split('=')[1]?.trim();
-  const explicitClient = process.argv.find((arg) => arg.startsWith('--client='))?.split('=')[1]?.trim();
+  const explicitOnly = readCliArgValue('--only=');
+  const explicitClient = readCliArgValue('--client=');
   const requestedClientId = explicitOnly || explicitClient;
 
   const filterClientIds = requestedClientId ? [requestedClientId] : undefined;
@@ -25,9 +32,9 @@ async function main(): Promise<void> {
       databaseService: db,
       hashClientSecret: hashPasswordArgon2id,
       confidentialSecrets: {
-        'opastar-web': process.env.OPASTAR_WEB_CLIENT_SECRET?.trim() || undefined,
-        kespend: process.env.KESPEND_CLIENT_SECRET?.trim() || undefined,
-        'notes-app': process.env.NOTES_APP_CLIENT_SECRET?.trim() || undefined,
+        'opastar-web': readCliArgValue('--opastar-web-secret='),
+        kespend: readCliArgValue('--kespend-secret='),
+        'notes-app': readCliArgValue('--notes-app-secret='),
       },
       includeLocalDevRedirects,
       filterClientIds,
