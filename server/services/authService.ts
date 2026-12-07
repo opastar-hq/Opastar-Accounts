@@ -657,6 +657,109 @@ export class AuthService {
     };
   }
 
+  private async lookupUserForMfaFast(uid: string) {
+    const hasPool =
+      typeof (this.databaseService as { getPool?: unknown }).getPool === 'function';
+    if (!hasPool) {
+      return undefined;
+    }
+
+    const sql = `
+      SELECT
+        u.id,
+        u.opastar_email,
+        u.display_name,
+        u.avatar_url,
+        u.phone,
+        u.phone_verified_at,
+        u.created_at,
+        u.status,
+        un.username,
+        pe.email AS primary_email,
+        pe.verified_at AS primary_email_verified_at,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', mm.id,
+                'methodType', mm.method_type,
+                'secretEncrypted', mm.secret_encrypted,
+                'backupCodeHashes', mm.backup_code_hashes
+              )
+            )
+            FROM mfa_methods mm
+            WHERE mm.user_id = u.id AND mm.is_enabled = true
+          ),
+          '[]'::json
+        ) AS mfa_methods
+      FROM users u
+      LEFT JOIN usernames un ON un.user_id = u.id
+      LEFT JOIN LATERAL (
+        SELECT email, verified_at
+        FROM user_emails
+        WHERE user_id = u.id AND is_primary = true
+        LIMIT 1
+      ) pe ON true
+      WHERE u.id = $1::uuid
+      LIMIT 1;
+    `;
+
+    const pool = this.databaseService.getPool();
+    const res = await pool.query<{
+      id: string;
+      opastar_email: string;
+      display_name: string;
+      avatar_url: string | null;
+      phone: string | null;
+      phone_verified_at: Date | string | null;
+      created_at: Date | string;
+      status: string;
+      username: string | null;
+      primary_email: string | null;
+      primary_email_verified_at: Date | string | null;
+      mfa_methods: Array<{
+        id: string;
+        methodType: string;
+        secretEncrypted: string | null;
+        backupCodeHashes: string[] | null;
+      }>;
+    }>(sql, [uid]);
+
+    const row = res.rows[0];
+    if (!row) return null;
+
+    const toDateOrNull = (v: Date | string | null): Date | null =>
+      v === null || v === undefined ? null : v instanceof Date ? v : new Date(v);
+
+    return {
+      id: row.id,
+      opastarEmail: row.opastar_email,
+      displayName: row.display_name,
+      avatarUrl: row.avatar_url,
+      phone: row.phone,
+      phoneVerifiedAt: toDateOrNull(row.phone_verified_at),
+      createdAt: toDateOrNull(row.created_at) ?? new Date(),
+      status: row.status as 'active' | 'locked' | 'suspended' | 'deleted',
+      usernameRecord: row.username ? { username: row.username } : null,
+      emails: row.primary_email
+        ? [
+            {
+              email: row.primary_email,
+              verifiedAt: toDateOrNull(row.primary_email_verified_at),
+            },
+          ]
+        : [],
+      mfaMethods: Array.isArray(row.mfa_methods)
+        ? row.mfa_methods.map((m) => ({
+            id: m.id,
+            methodType: m.methodType as 'totp' | 'backup_codes' | 'email_otp',
+            secretEncrypted: m.secretEncrypted,
+            backupCodeHashes: Array.isArray(m.backupCodeHashes) ? m.backupCodeHashes : [],
+          }))
+        : [],
+    };
+  }
+
   async completeMfaChallenge(params: {
     challengeToken: string;
     code: string;
@@ -676,22 +779,25 @@ export class AuthService {
     }
 
     const prisma = this.databaseService.getClient();
-    const userRecord = await prisma.user.findUnique({
-      where: { id: uid },
-      select: {
-        ...SAFE_USER_PROFILE_SELECT,
-        status: true,
-        mfaMethods: {
-          where: { isEnabled: true },
-          select: {
-            id: true,
-            methodType: true,
-            secretEncrypted: true,
-            backupCodeHashes: true,
+    let userRecord = await this.lookupUserForMfaFast(uid);
+    if (userRecord === undefined) {
+      userRecord = await prisma.user.findUnique({
+        where: { id: uid },
+        select: {
+          ...SAFE_USER_PROFILE_SELECT,
+          status: true,
+          mfaMethods: {
+            where: { isEnabled: true },
+            select: {
+              id: true,
+              methodType: true,
+              secretEncrypted: true,
+              backupCodeHashes: true,
+            },
           },
         },
-      },
-    });
+      });
+    }
 
     if (!userRecord || userRecord.status !== 'active') {
       throw new DomainServiceError(401, 'REAUTH_REQUIRED', 'Account is not available.');
@@ -703,6 +809,7 @@ export class AuthService {
     }
 
     const deviceCtx = parseDeviceContext(params.req, this.config.sessionSecret);
+    let postVerifyTouchTotpId: string | null = null;
 
     if (params.useBackupCode) {
       const backupMethod = userRecord.mfaMethods.find((m) => m.methodType === 'backup_codes');
@@ -759,17 +866,14 @@ export class AuthService {
         });
         throw new DomainServiceError(400, 'INVALID_CODE', 'Incorrect 6-digit authenticator code.');
       }
-      await prisma.mfaMethod.update({
-        where: { id: totpMethod.id },
-        data: { lastUsedAt: new Date() },
-      });
+      postVerifyTouchTotpId = totpMethod.id;
     }
 
     const sessionMaxAgeMs = rememberDevice
       ? REMEMBERED_SESSION_TTL_MS
       : DEFAULT_SESSION_TTL_MS;
 
-    const rawSessionToken = await this.createAuthenticatedSession({
+    const sessionPromise = this.createAuthenticatedSession({
       userId: uid,
       rememberDevice,
       deviceCtx,
@@ -778,6 +882,16 @@ export class AuthService {
       sessionMaxAgeMs,
       resetFailures: false,
     });
+
+    const [rawSessionToken] = await Promise.all([
+      sessionPromise,
+      postVerifyTouchTotpId
+        ? prisma.mfaMethod.update({
+            where: { id: postVerifyTouchTotpId },
+            data: { lastUsedAt: new Date() },
+          })
+        : Promise.resolve(),
+    ]);
 
     return {
       user: mapSafeUserRowToProfile(userRecord),
