@@ -99,6 +99,26 @@ export class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
+function isTransientRateLimitDbError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: string; message?: string };
+  if (err.code === 'P2002' || err.code === 'P2028' || err.code === 'P1001' || err.code === 'P1008') {
+    return true;
+  }
+  if (typeof err.message === 'string') {
+    const msg = err.message.toLowerCase();
+    return (
+      msg.includes('unique constraint') ||
+      msg.includes('unable to start a transaction') ||
+      msg.includes('transaction already closed') ||
+      msg.includes('connection terminated') ||
+      msg.includes('timeout') ||
+      msg.includes('econnreset')
+    );
+  }
+  return false;
+}
+
 /**
  * Shared PostgreSQL-backed sliding-window rate limiter (`rate_limit_buckets`),
  * preserving limits across restarts and horizontal Express instances.
@@ -122,49 +142,71 @@ export class PostgresRateLimitStore implements RateLimitStore {
     const expiresAt = new Date(nowMs + windowMs);
     const cleanKey = bucketKey.slice(0, 320);
 
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.rateLimitBucket.findUnique({
-        where: { bucketKey: cleanKey },
-      });
+    const maxAttempts = 3;
+    let lastError: unknown;
 
-      const validTimestamps = existing
-        ? existing.timestamps.map((v) => Number(v)).filter((ts) => ts > cutoff)
-        : [];
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await prisma.$transaction(
+          async (tx) => {
+            const existing = await tx.rateLimitBucket.findUnique({
+              where: { bucketKey: cleanKey },
+            });
 
-      if (validTimestamps.length >= maxRequests) {
-        const oldest = validTimestamps[0] ?? nowMs;
-        const retryAfterSeconds = Math.max(
-          1,
-          Math.ceil((oldest + windowMs - nowMs) / 1000)
+            const validTimestamps = existing
+              ? existing.timestamps.map((v) => Number(v)).filter((ts) => ts > cutoff)
+              : [];
+
+            if (validTimestamps.length >= maxRequests) {
+              const oldest = validTimestamps[0] ?? nowMs;
+              const retryAfterSeconds = Math.max(
+                1,
+                Math.ceil((oldest + windowMs - nowMs) / 1000)
+              );
+              return {
+                allowed: false,
+                remaining: 0,
+                retryAfterSeconds,
+              };
+            }
+
+            validTimestamps.push(nowMs);
+            const nextBigInts = validTimestamps.map((ts) => BigInt(ts));
+
+            await tx.rateLimitBucket.upsert({
+              where: { bucketKey: cleanKey },
+              create: {
+                bucketKey: cleanKey,
+                timestamps: nextBigInts,
+                expiresAt,
+              },
+              update: {
+                timestamps: nextBigInts,
+                expiresAt,
+              },
+            });
+
+            return {
+              allowed: true,
+              remaining: Math.max(0, maxRequests - validTimestamps.length),
+            };
+          },
+          {
+            maxWait: 10_000,
+            timeout: 15_000,
+          }
         );
-        return {
-          allowed: false,
-          remaining: 0,
-          retryAfterSeconds,
-        };
+      } catch (error) {
+        lastError = error;
+        if (attempt < maxAttempts && isTransientRateLimitDbError(error)) {
+          await new Promise((resolve) => setTimeout(resolve, attempt * 75));
+          continue;
+        }
+        throw error;
       }
+    }
 
-      validTimestamps.push(nowMs);
-      const nextBigInts = validTimestamps.map((ts) => BigInt(ts));
-
-      await tx.rateLimitBucket.upsert({
-        where: { bucketKey: cleanKey },
-        create: {
-          bucketKey: cleanKey,
-          timestamps: nextBigInts,
-          expiresAt,
-        },
-        update: {
-          timestamps: nextBigInts,
-          expiresAt,
-        },
-      });
-
-      return {
-        allowed: true,
-        remaining: Math.max(0, maxRequests - validTimestamps.length),
-      };
-    });
+    throw lastError;
   }
 }
 
@@ -188,40 +230,51 @@ export function createRateLimiter(
     const identifierKey = options.keyResolver(req, res);
     const fullKey = `${options.bucket}:${identifierKey}`;
 
-    void store
-      .consume(fullKey, options.maxRequests, options.windowSeconds)
-      .then((result) => {
-        if (!result.allowed) {
-          const retryAfterSeconds = result.retryAfterSeconds ?? 60;
-          const message = options.formatErrorMessage
-            ? options.formatErrorMessage(retryAfterSeconds)
-            : 'Too many requests. Please wait a moment before trying again.';
-          res.setHeader('Retry-After', String(retryAfterSeconds));
-          res.status(429).json({
-            error: {
-              code: 'RATE_LIMITED',
-              message,
-              requestId: String(res.locals.requestId ?? ''),
-              retryAfterSeconds,
-            },
-          });
-          return;
-        }
-
-        next();
-      })
-      .catch((error) => {
-        console.error(
-          '[rate-limit] store failure:',
-          error instanceof Error ? error.message : 'Unknown store error'
-        );
-        res.status(503).json({
+    const handleResult = (result: RateLimitConsumeResult) => {
+      if (!result.allowed) {
+        const retryAfterSeconds = result.retryAfterSeconds ?? 60;
+        const message = options.formatErrorMessage
+          ? options.formatErrorMessage(retryAfterSeconds)
+          : 'Too many requests. Please wait a moment before trying again.';
+        res.setHeader('Retry-After', String(retryAfterSeconds));
+        res.status(429).json({
           error: {
-            code: 'SERVICE_UNAVAILABLE',
-            message: 'Rate limiting service is temporarily unavailable.',
+            code: 'RATE_LIMITED',
+            message,
             requestId: String(res.locals.requestId ?? ''),
+            retryAfterSeconds,
           },
         });
+        return;
+      }
+
+      next();
+    };
+
+    void store
+      .consume(fullKey, options.maxRequests, options.windowSeconds)
+      .then(handleResult)
+      .catch((error) => {
+        console.warn(
+          '[rate-limit] primary store error; falling back to in-memory limiter:',
+          error instanceof Error ? error.message : 'Unknown store error'
+        );
+        return defaultMemoryStore
+          .consume(fullKey, options.maxRequests, options.windowSeconds)
+          .then(handleResult)
+          .catch((fallbackError) => {
+            console.error(
+              '[rate-limit] fallback store failure:',
+              fallbackError instanceof Error ? fallbackError.message : 'Unknown store error'
+            );
+            res.status(503).json({
+              error: {
+                code: 'SERVICE_UNAVAILABLE',
+                message: 'Rate limiting service is temporarily unavailable.',
+                requestId: String(res.locals.requestId ?? ''),
+              },
+            });
+          });
       });
   };
 }

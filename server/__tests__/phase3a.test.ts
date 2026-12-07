@@ -6,6 +6,7 @@ import test from 'node:test';
 import type { Request } from 'express';
 import { loadServerConfig } from '../config.ts';
 import {
+  createRateLimiter,
   MemoryRateLimitStore,
   PostgresRateLimitStore,
 } from '../middleware/rateLimit.ts';
@@ -384,6 +385,79 @@ test('PostgresRateLimitStore persists counters across server instances and expir
   const memStore = new MemoryRateLimitStore();
   assert.equal((await memStore.consume('k', 1, 10, baseMs)).allowed, true);
   assert.equal((await memStore.consume('k', 1, 10, baseMs + 100)).allowed, false);
+});
+
+test('PostgresRateLimitStore retries transient cold-start/conflict errors and createRateLimiter falls back safely', async () => {
+  let attempts = 0;
+  const retryDb = {
+    getClient: () => ({
+      $transaction: async <T>(
+        fn: (tx: {
+          rateLimitBucket: {
+            findUnique: () => Promise<null>;
+            upsert: () => Promise<void>;
+          };
+        }) => Promise<T>
+      ) => {
+        attempts++;
+        if (attempts < 3) {
+          const err = new Error('Unable to start a transaction in the given time') as Error & {
+            code?: string;
+          };
+          err.code = attempts === 1 ? 'P2028' : 'P2002';
+          throw err;
+        }
+        return fn({
+          rateLimitBucket: {
+            findUnique: async () => null,
+            upsert: async () => undefined,
+          },
+        });
+      },
+    }),
+  } as unknown as DatabaseService;
+
+  const resilientStore = new PostgresRateLimitStore(retryDb);
+  const res = await resilientStore.consume('auth_signin:retry-test', 5, 60);
+  assert.equal(res.allowed, true);
+  assert.equal(attempts, 3);
+
+  // Verify createRateLimiter falls back to in-memory limiter if primary store keeps failing
+  const brokenStore = {
+    consume: async () => {
+      throw new Error('Simulated DB outage');
+    },
+  };
+  const middleware = createRateLimiter({
+    bucket: 'test_fallback',
+    maxRequests: 1,
+    windowSeconds: 60,
+    keyResolver: () => 'same-client',
+    store: brokenStore,
+  });
+
+  const invoke = () =>
+    new Promise<{ nextCalled: boolean; status?: number; body?: unknown }>((resolve) => {
+      const headers: Record<string, string> = {};
+      const fakeReq = { header: () => undefined, socket: { remoteAddress: '127.0.0.1' } } as unknown as Request;
+      const fakeRes = {
+        locals: { requestId: 'req-1' },
+        setHeader: (k: string, v: string) => {
+          headers[k] = v;
+        },
+        status: (code: number) => ({
+          json: (payload: unknown) => resolve({ nextCalled: false, status: code, body: payload }),
+        }),
+      } as unknown as import('express').Response;
+      middleware(fakeReq, fakeRes, () => resolve({ nextCalled: true }));
+    });
+
+  const first = await invoke();
+  assert.equal(first.nextCalled, true);
+
+  const second = await invoke();
+  assert.equal(second.nextCalled, false);
+  assert.equal(second.status, 429);
 });
 
 // -----------------------------------------------------------------------------

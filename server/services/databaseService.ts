@@ -98,7 +98,10 @@ export class DatabaseService {
     fn: (tx: Prisma.TransactionClient) => Promise<T>
   ): Promise<T> {
     const client = this.getClient();
-    return client.$transaction(fn);
+    return client.$transaction(fn, {
+      maxWait: 10_000,
+      timeout: 15_000,
+    });
   }
 
   async checkHealth(): Promise<DatabaseHealthResult> {
