@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { DatabaseService } from './databaseService.ts';
 
 export interface OAuthClientSeedDefinition {
@@ -28,19 +29,23 @@ export function validateExactRedirectUris(uris: readonly string[], allowLocalhos
     if (raw.includes('*')) {
       throw new Error(`Wildcard redirect URIs are forbidden: ${raw}`);
     }
+
     let parsed: URL;
     try {
       parsed = new URL(raw);
     } catch {
       throw new Error(`Malformed redirect URI: ${raw}`);
     }
+
     if (parsed.hash) {
       throw new Error(`Redirect URI must not contain URL fragments: ${raw}`);
     }
+
     const isLocalHttp =
       allowLocalhost &&
       parsed.protocol === 'http:' &&
       (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+
     if (parsed.protocol !== 'https:' && !isLocalHttp) {
       throw new Error(`Redirect URI must use HTTPS: ${raw}`);
     }
@@ -81,8 +86,16 @@ export function buildDefaultOAuthClientSeeds(options?: {
       description: 'Opastar ecosystem home and product portal (BFF confidential client)',
       isFirstParty: true,
       requirePkce: true,
-      redirectUris: ['https://opastar.com/auth/callback'],
-      postLogoutRedirectUris: ['https://opastar.com'],
+      redirectUris: includeDev
+        ? [
+            'https://opastar.com/auth/callback',
+            'http://localhost:3000/auth/callback',
+            'http://localhost:5173/auth/callback',
+          ]
+        : ['https://opastar.com/auth/callback'],
+      postLogoutRedirectUris: includeDev
+        ? ['https://opastar.com', 'http://localhost:3000', 'http://localhost:5173']
+        : ['https://opastar.com'],
       allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
       status: 'active',
     },
@@ -132,6 +145,11 @@ export interface ConfidentialClientSecretsMap {
   'notes-app'?: string;
 }
 
+export interface SeedOAuthClientsResult {
+  upserted: string[];
+  generatedSecrets: Record<string, string>;
+}
+
 /**
  * Idempotently seeds OAuth clients into `oauth_clients` without storing plaintext secrets.
  * Confidential client secrets are hashed by the caller (`hashPasswordOrSecret`) before storage.
@@ -141,28 +159,41 @@ export async function seedOAuthClients(params: {
   hashClientSecret: (rawSecret: string) => Promise<string>;
   confidentialSecrets?: ConfidentialClientSecretsMap;
   includeLocalDevRedirects?: boolean;
-}): Promise<{ upserted: string[] }> {
+  filterClientIds?: string[];
+  autoGenerateMissingSecrets?: boolean;
+}): Promise<SeedOAuthClientsResult> {
   const prisma = params.databaseService.getClient();
-  const seeds = buildDefaultOAuthClientSeeds({
+  let seeds = buildDefaultOAuthClientSeeds({
     includeLocalDevRedirects: params.includeLocalDevRedirects,
   });
 
+  if (params.filterClientIds && params.filterClientIds.length > 0) {
+    const filterSet = new Set(params.filterClientIds);
+    seeds = seeds.filter((s) => filterSet.has(s.clientId));
+  }
+
   const upserted: string[] = [];
+  const generatedSecrets: Record<string, string> = {};
 
   for (const seed of seeds) {
     let clientSecretHash: string | null = null;
+
+    const existing = await prisma.oAuthClient.findUnique({
+      where: { clientId: seed.clientId },
+    });
+
     if (seed.clientType === 'confidential') {
       const rawSecret =
         params.confidentialSecrets?.[seed.clientId as keyof ConfidentialClientSecretsMap]?.trim() ||
         '';
       if (rawSecret) {
         clientSecretHash = await params.hashClientSecret(rawSecret);
+      } else if ((!existing || !existing.clientSecretHash) && params.autoGenerateMissingSecrets) {
+        const generatedSecret = crypto.randomBytes(32).toString('hex');
+        clientSecretHash = await params.hashClientSecret(generatedSecret);
+        generatedSecrets[seed.clientId] = generatedSecret;
       }
     }
-
-    const existing = await prisma.oAuthClient.findUnique({
-      where: { clientId: seed.clientId },
-    });
 
     if (!existing) {
       await prisma.oAuthClient.create({
@@ -183,7 +214,7 @@ export async function seedOAuthClients(params: {
         },
       });
     } else if (clientSecretHash !== null && !existing.clientSecretHash) {
-      // Safely populate initial hash only if client had no secret hash and secret was explicitly provided
+      // Safely populate initial hash only if client had no secret hash and secret was provided
       await prisma.oAuthClient.update({
         where: { clientId: seed.clientId },
         data: { clientSecretHash },
@@ -193,5 +224,5 @@ export async function seedOAuthClients(params: {
     upserted.push(seed.clientId);
   }
 
-  return { upserted };
+  return { upserted, generatedSecrets };
 }

@@ -14,6 +14,7 @@
     "lint:eslint": "eslint .",
     "test": "tsx --test server/__tests__/*.test.ts",
     "oauth:provision-opastar-web": "tsx server/scripts/provisionOpastarWeb.ts",
+    "oauth:seed-opastar-web": "tsx server/scripts/seedFirstPartyClients.ts --only=opastar-web",
     "oauth:seed-clients": "tsx server/scripts/seedFirstPartyClients.ts",
     "owner:verify-bootstrap": "tsx server/scripts/verifyOwnerBootstrap.ts",
     "db:generate": "prisma generate",
