@@ -646,10 +646,9 @@ export class AccountService {
       where: {
         clientId: { not: 'accounts-portal' },
         status: { not: 'coming_soon' },
-        OR: [
-          { isFirstParty: true },
-          { userConsents: { some: { userId } } },
-        ],
+        userConsents: {
+          some: { userId },
+        },
       },
       orderBy: { createdAt: 'asc' },
       select: {
@@ -696,7 +695,7 @@ export class AccountService {
           ? formatShortDate(consent.lastUsedAt)
           : consent?.grantedAt
             ? formatShortDate(consent.grantedAt)
-            : 'Ready',
+            : '',
         status: productStatus,
         firstParty: client.isFirstParty,
         scopes: consent?.grantedScopes?.length

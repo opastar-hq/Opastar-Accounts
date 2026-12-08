@@ -111,10 +111,23 @@ function createOAuthTestDatabase() {
       },
       findMany: async ({ where, select }: any = {}) => {
         let result = [...oauthClients];
+        if (where?.clientId?.not) {
+          result = result.filter((c) => c.clientId !== where.clientId.not);
+        }
         if (where?.clientType) result = result.filter((c) => c.clientType === where.clientType);
-        if (where?.status) result = result.filter((c) => c.status === where.status);
+        if (typeof where?.status === 'string') {
+          result = result.filter((c) => c.status === where.status);
+        } else if (where?.status?.not) {
+          result = result.filter((c) => c.status !== where.status.not);
+        }
         if (where?.isFirstParty !== undefined) {
           result = result.filter((c) => c.isFirstParty === where.isFirstParty);
+        }
+        if (where?.userConsents?.some?.userId) {
+          const targetUserId = where.userConsents.some.userId;
+          result = result.filter((c) =>
+            consents.some((cs) => cs.clientId === c.id && cs.userId === targetUserId)
+          );
         }
         return result.map((c) => ({
           ...c,

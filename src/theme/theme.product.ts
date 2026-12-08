@@ -1,13 +1,3 @@
-export interface EcosystemProduct {
-  id: string;
-  name: string;
-  domain: string;
-  href: string;
-  tagline: string;
-  status: 'Active' | 'Coming soon';
-  category: string;
-}
-
 export interface ProductTheme {
   brand: {
     name: string;
@@ -24,7 +14,6 @@ export interface ProductTheme {
     lightBackground: string;
     darkBackground: string;
   };
-  ecosystem: EcosystemProduct[];
 }
 
 export const productTheme: ProductTheme = {
@@ -43,24 +32,4 @@ export const productTheme: ProductTheme = {
     lightBackground: '#ffffff',
     darkBackground: '#031726',
   },
-  ecosystem: [
-    {
-      id: 'opastar-web',
-      name: 'Opastar',
-      domain: 'opastar.com',
-      href: 'https://opastar.com',
-      tagline: 'Opastar ecosystem home and product portal',
-      status: 'Active',
-      category: 'Platform',
-    },
-    {
-      id: 'kespend',
-      name: 'kespend',
-      domain: 'kespend.opastar.com',
-      href: 'https://kespend.opastar.com',
-      tagline: 'Calm personal finance & expense clarity',
-      status: 'Active',
-      category: 'Personal Finance',
-    },
-  ],
 };

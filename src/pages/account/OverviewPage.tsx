@@ -286,15 +286,7 @@ export function OverviewPage() {
                   icon={<ProductIcon productId={product.id} domain={product.domain} size="sm" />}
                   title={product.name}
                   meta={
-                    <Badge
-                      variant={
-                        product.status === 'Active'
-                          ? 'success'
-                          : product.status === 'Coming soon'
-                          ? 'neutral'
-                          : 'warning'
-                      }
-                    >
+                    <Badge variant={product.status === 'Active' ? 'success' : 'warning'}>
                       {product.status}
                     </Badge>
                   }

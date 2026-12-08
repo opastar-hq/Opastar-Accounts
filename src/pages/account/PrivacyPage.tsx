@@ -297,7 +297,7 @@ export function PrivacyPage() {
               style={{ color: 'var(--color-text-secondary)' }}
               className="flex flex-col gap-2 text-[14px] leading-[1.5] list-disc pl-5"
             >
-              <li>You will lose access to kespend and all connected Opastar products.</li>
+              <li>You will lose access to your Opastar Account and all connected apps.</li>
               <li>Your two-step backup codes, connected app tokens, and active device sessions will be revoked.</li>
               <li>Download your data archive beforehand if you wish to keep a copy.</li>
             </ul>

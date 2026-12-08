@@ -87,11 +87,7 @@ export function ProductsPage() {
           <div className="flex flex-col gap-4">
             {products.map((product) => {
               const badgeVariant =
-                product.status === 'Active'
-                  ? 'success'
-                  : product.status === 'Coming soon'
-                  ? 'neutral'
-                  : 'warning';
+                product.status === 'Active' ? 'success' : 'warning';
 
               return (
                 <Card key={product.id} variant="surface" padding="lg">
@@ -109,7 +105,8 @@ export function ProductsPage() {
                           style={{ color: 'var(--color-text-secondary)' }}
                           className="text-[13px] mt-0.5 tabular-nums break-words"
                         >
-                          {product.domain} · Last used: {product.lastUsed}
+                          {product.domain}
+                          {product.lastUsed ? ` · Last used: ${product.lastUsed}` : ''}
                         </p>
                         {product.description && (
                           <p

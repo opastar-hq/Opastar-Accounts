@@ -56,7 +56,7 @@ export interface ConnectedProduct {
   href: string;
   description: string;
   lastUsed: string;
-  status: 'Active' | 'Coming soon' | 'Disconnected';
+  status: 'Active' | 'Disconnected';
   firstParty: boolean;
   scopes: string[];
 }

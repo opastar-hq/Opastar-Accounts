@@ -27,8 +27,8 @@ export function SignedOutPage() {
     >
       <div className="flex flex-col gap-5">
         <p style={{ color: 'var(--color-text-secondary)' }} className="text-[15px] leading-[1.5]">
-          You can close this window or sign back into your Opastar Account to continue using kespend
-          and connected apps.
+          You can close this window or sign back into your Opastar Account to continue using your
+          connected apps.
         </p>
 
         <div className="flex flex-wrap-reverse items-center justify-between gap-3 pt-1">

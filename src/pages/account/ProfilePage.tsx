@@ -300,7 +300,7 @@ export function ProfilePage() {
         open={nameModalOpen}
         onClose={() => setNameModalOpen(false)}
         title="Edit display name"
-        description="This name appears across your Opastar Account and connected products like kespend."
+        description="This name appears across your Opastar Account and connected apps."
       >
         <form onSubmit={handleSaveName} className="flex flex-col gap-4">
           <Input

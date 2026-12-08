@@ -80,7 +80,7 @@ export const contentEn = {
     },
     register: {
       title: 'Create an Opastar Account',
-      subtitle: 'One calm, secure account for kespend and every Opastar app.',
+      subtitle: 'One calm, secure account across every Opastar app and service.',
       nameLabel: 'Full name',
       namePlaceholder: '',
       emailLabel: 'Recovery email address',
@@ -159,7 +159,7 @@ export const contentEn = {
     authorize: {
       titlePrefix: 'Continue to',
       subtitle: 'This third-party application is requesting permission to connect with your Opastar Account.',
-      firstPartyNote: 'First-party Opastar products such as kespend sign in directly without showing this screen.',
+      firstPartyNote: 'First-party Opastar apps sign in seamlessly once connected to your account.',
       scopesHeading: 'This application will be able to access:',
       continueButton: 'Continue',
       cancelButton: 'Cancel',
@@ -213,7 +213,7 @@ export const contentEn = {
     },
     profile: {
       title: 'Personal info',
-      subtitle: 'Basic details shared across kespend and your Opastar products.',
+      subtitle: 'Basic details shared across your Opastar Account and connected apps.',
       photoLabel: 'Profile photo',
       photoDescription: 'Used across your Opastar Account and connected apps.',
       uploadPhoto: 'Change photo',
@@ -250,7 +250,7 @@ export const contentEn = {
       openAction: 'Open',
       disconnectAction: 'Disconnect',
       emptyTitle: 'No connected products',
-      emptyBody: 'When you sign into kespend or another Opastar product, it will appear here.',
+      emptyBody: 'When you sign into an Opastar app or third-party service, it will appear here.',
     },
     privacy: {
       title: 'Privacy and data',
@@ -260,7 +260,7 @@ export const contentEn = {
       exportButton: 'Request data export',
       exportReadyButton: 'Download archive (.json)',
       deleteTitle: 'Delete your Opastar Account',
-      deleteBody: 'Permanently close your account and revoke access across kespend and all connected Opastar services.',
+      deleteBody: 'Permanently close your account and revoke access across all connected Opastar services.',
       deleteButton: 'Delete my account',
     },
     preferences: {
@@ -273,7 +273,7 @@ export const contentEn = {
       securityAlertsBody: 'Critical notices about new sign-ins, password changes, and account recovery.',
       securityAlertsLocked: 'Always on for your protection',
       productUpdatesTitle: 'Product updates',
-      productUpdatesBody: 'Occasional announcements about new Opastar releases and kespend improvements.',
+      productUpdatesBody: 'Occasional announcements about new Opastar releases and product updates.',
     },
   },
 } as const;
