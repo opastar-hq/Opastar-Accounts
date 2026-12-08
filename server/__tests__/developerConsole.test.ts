@@ -94,6 +94,19 @@ function createMockDatabase() {
         Object.assign(client, data, { updatedAt: new Date() });
         return client;
       },
+      delete: async ({ where }: any) => {
+        const idx = oauthClients.findIndex(
+          (c) => c.clientId === where.clientId || c.id === where.id
+        );
+        if (idx === -1) throw new Error('Client not found');
+        const [removed] = oauthClients.splice(idx, 1);
+        for (let i = credentials.length - 1; i >= 0; i--) {
+          if (credentials[i].clientId === removed.id) {
+            credentials.splice(i, 1);
+          }
+        }
+        return removed;
+      },
     },
     oAuthClientCredential: {
       count: async ({ where }: any = {}) => {
@@ -395,4 +408,20 @@ test('Developer Console — Application Lifecycle & Versioned Credentials', asyn
   // 7. Verify append-only audit trail
   const logsResult = await devService.listAuditLogs({ clientId: 'kespend-app' });
   assert.ok(logsResult.total >= 4, 'All mutating events must be logged in audit trail');
+
+  // 8. Delete application permanently & cascade credentials + log app.delete
+  const deleteRes = await devService.deleteApp('kespend-app', {
+    actorUserId: ownerId,
+  });
+  assert.deepEqual(deleteRes, { success: true, clientId: 'kespend-app' });
+  assert.equal(oauthClients.length, 0, 'Deleted app must be removed from database');
+  assert.equal(credentials.length, 0, 'Deleted app credentials must cascade');
+
+  const postDeleteLogs = await devService.listAuditLogs({ clientId: 'kespend-app' });
+  assert.equal(postDeleteLogs.logs[0].action, 'app.delete');
+
+  await assert.rejects(
+    () => devService.deleteApp('kespend-app', { actorUserId: ownerId }),
+    (err: unknown) => err instanceof DeveloperServiceError && err.code === 'APP_NOT_FOUND'
+  );
 });

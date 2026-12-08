@@ -4,6 +4,8 @@ import { AccountLayout } from '../../layouts/AccountLayout';
 import { Card } from '../../design/components/Card';
 import { Badge } from '../../design/components/Badge';
 import { Button } from '../../design/components/Button';
+import { Modal } from '../../design/components/Modal';
+import { Alert } from '../../design/components/Alert';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
@@ -25,6 +27,8 @@ export function DevicesPage() {
   const [devices, setDevices] = useState<SessionDevice[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [signingOutAll, setSigningOutAll] = useState(false);
+  const [confirmDevice, setConfirmDevice] = useState<SessionDevice | null>(null);
+  const [confirmSignOutOthers, setConfirmSignOutOthers] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,12 +47,15 @@ export function DevicesPage() {
 
   const otherDevicesCount = devices.filter((d) => !d.isCurrent).length;
 
-  const handleSignOutDevice = async (device: SessionDevice) => {
-    setBusyId(device.id);
+  const handleSignOutDevice = async () => {
+    if (!confirmDevice) return;
+    const target = confirmDevice;
+    setBusyId(target.id);
     try {
-      const updated = await backend.sessions.signOutDevice(device.id);
+      const updated = await backend.sessions.signOutDevice(target.id);
       setDevices(updated);
-      showToast(`Signed out ${device.deviceName}.`, 'info');
+      setConfirmDevice(null);
+      showToast(`Signed out ${target.deviceName}.`, 'info');
     } finally {
       setBusyId(null);
     }
@@ -59,6 +66,7 @@ export function DevicesPage() {
     try {
       const updated = await backend.sessions.signOutOtherDevices();
       setDevices(updated);
+      setConfirmSignOutOthers(false);
       showToast('Signed out of all other devices.', 'success');
     } finally {
       setSigningOutAll(false);
@@ -80,7 +88,7 @@ export function DevicesPage() {
               variant="secondary"
               size="sm"
               loading={signingOutAll}
-              onClick={handleSignOutOthers}
+              onClick={() => setConfirmSignOutOthers(true)}
             >
               {copy.signOutOtherButton}
             </Button>
@@ -136,7 +144,7 @@ export function DevicesPage() {
                         variant="secondary"
                         size="sm"
                         loading={busyId === device.id}
-                        onClick={() => handleSignOutDevice(device)}
+                        onClick={() => setConfirmDevice(device)}
                         className="self-start sm:self-center shrink-0"
                       >
                         {copy.signOutDevice}
@@ -158,6 +166,75 @@ export function DevicesPage() {
           </div>
         )}
       </div>
+
+      {/* Warning modal for signing out a specific remote device */}
+      <Modal
+        open={Boolean(confirmDevice)}
+        onClose={() => !busyId && setConfirmDevice(null)}
+        title="Sign out remote device?"
+        description={
+          confirmDevice
+            ? `${confirmDevice.deviceName} · ${confirmDevice.os} · ${confirmDevice.browser}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setConfirmDevice(null)}
+              disabled={Boolean(busyId)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={Boolean(busyId)}
+              onClick={handleSignOutDevice}
+            >
+              Sign out device
+            </Button>
+          </>
+        }
+      >
+        <Alert variant="warning" title="Immediate session revocation">
+          This device will be signed out of Opastar immediately and will require signing in again to
+          access your account.
+        </Alert>
+      </Modal>
+
+      {/* Warning modal for signing out all other devices */}
+      <Modal
+        open={confirmSignOutOthers}
+        onClose={() => !signingOutAll && setConfirmSignOutOthers(false)}
+        title="Sign out of all other devices?"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setConfirmSignOutOthers(false)}
+              disabled={signingOutAll}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={signingOutAll}
+              onClick={handleSignOutOthers}
+            >
+              Sign out all other devices
+            </Button>
+          </>
+        }
+      >
+        <Alert variant="warning" title="All other sessions will end">
+          You will remain signed in on this device, while {otherDevicesCount} other active{' '}
+          {otherDevicesCount === 1 ? 'session' : 'sessions'} will be revoked immediately.
+        </Alert>
+      </Modal>
     </AccountLayout>
   );
 }

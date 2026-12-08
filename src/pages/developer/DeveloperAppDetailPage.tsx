@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -25,6 +25,7 @@ import { Input } from '../../design/components/Input';
 import { ListRow } from '../../design/components/ListRow';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
+import { DeleteAppModal } from './DeleteAppModal';
 import {
   developerClient,
   type DeveloperAppDetail,
@@ -33,6 +34,7 @@ import {
 
 export function DeveloperAppDetailPage() {
   const { clientId } = useParams<{ clientId: string }>();
+  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [app, setApp] = useState<DeveloperAppDetail | null>(null);
@@ -74,6 +76,9 @@ export function DeveloperAppDetailPage() {
   // Decommission Legacy Secret Confirmation Modal
   const [isDecommissionModalOpen, setIsDecommissionModalOpen] = useState(false);
   const [decommissioning, setDecommissioning] = useState(false);
+
+  // Delete Application Modal
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Audit Logs for this client
   const [clientAuditLogs, setClientAuditLogs] = useState<DeveloperAuditItem[]>([]);
@@ -354,171 +359,214 @@ export function DeveloperAppDetailPage() {
         </div>
       </div>
 
-      {/* TAB 1: Configuration Form */}
+      {/* TAB 1: Configuration Form + Danger Zone */}
       {activeTab === 'config' && (
-        <form onSubmit={handleSaveConfig} className="flex flex-col gap-6">
-          <Card variant="surface" padding="lg" className="flex flex-col gap-5">
-            <h2 className="type-h3 text-[19px]">Application metadata</h2>
+        <div className="flex flex-col gap-6">
+          <form onSubmit={handleSaveConfig} className="flex flex-col gap-6">
+            <Card variant="surface" padding="lg" className="flex flex-col gap-5">
+              <h2 className="type-h3 text-[19px]">Application metadata</h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Application name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Application name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
 
-              <Input
-                label="Primary domain"
-                required
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-              />
-            </div>
-
-            <Input
-              type="url"
-              label="Homepage URL"
-              required
-              value={href}
-              onChange={(e) => setHref(e.target.value)}
-            />
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="detail-description"
-                style={{ color: 'var(--color-text)' }}
-                className="text-[14px] font-semibold"
-              >
-                Description
-              </label>
-              <textarea
-                id="detail-description"
-                rows={2}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  color: 'var(--color-text)',
-                }}
-                className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 text-[15px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[14px] font-semibold">Client type</span>
-                <div
-                  style={{
-                    backgroundColor: 'var(--color-surface-2)',
-                    borderColor: 'var(--color-card-border)',
-                  }}
-                  className="min-h-[44px] px-3.5 py-2.5 rounded-[12px] border text-[15px] font-medium flex items-center justify-between gap-2"
-                >
-                  <span className="capitalize">{app.clientType}</span>
-                  <Badge variant={app.clientType === 'confidential' ? 'accent' : 'neutral'}>
-                    Fixed
-                  </Badge>
-                </div>
+                <Input
+                  label="Primary domain"
+                  required
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                />
               </div>
+
+              <Input
+                type="url"
+                label="Homepage URL"
+                required
+                value={href}
+                onChange={(e) => setHref(e.target.value)}
+              />
 
               <div className="flex flex-col gap-1.5">
                 <label
-                  htmlFor="detail-status"
+                  htmlFor="detail-description"
                   style={{ color: 'var(--color-text)' }}
                   className="text-[14px] font-semibold"
                 >
-                  Status
+                  Description
                 </label>
-                <select
-                  id="detail-status"
-                  value={status === 'coming_soon' ? 'disabled' : status}
-                  onChange={(e) => setStatus(e.target.value as 'active' | 'disabled')}
+                <textarea
+                  id="detail-description"
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     color: 'var(--color-text)',
                   }}
-                  className="opastar-transition w-full min-h-[44px] rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 text-[15px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
-                >
-                  <option value="active">Active</option>
-                  <option value="disabled">Disabled</option>
-                </select>
+                  className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 text-[15px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+                />
               </div>
-            </div>
-          </Card>
 
-          <Card variant="surface" padding="lg" className="flex flex-col gap-5">
-            <h2 className="type-h3 text-[19px]">OAuth & OIDC parameters</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[14px] font-semibold">Client type</span>
+                  <div
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-card-border)',
+                    }}
+                    className="min-h-[44px] px-3.5 py-2.5 rounded-[12px] border text-[15px] font-medium flex items-center justify-between gap-2"
+                  >
+                    <span className="capitalize">{app.clientType}</span>
+                    <Badge variant={app.clientType === 'confidential' ? 'accent' : 'neutral'}>
+                      Fixed
+                    </Badge>
+                  </div>
+                </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="detail-redirect-uris"
-                style={{ color: 'var(--color-text)' }}
-                className="text-[14px] font-semibold"
-              >
-                Exact redirect URIs (one per line)
-              </label>
-              <textarea
-                id="detail-redirect-uris"
-                rows={3}
-                required
-                value={redirectUrisRaw}
-                onChange={(e) => setRedirectUrisRaw(e.target.value)}
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  color: 'var(--color-text)',
-                }}
-                className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
-              />
-              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px]">
-                HTTPS enforced. Wildcards and fragments are blocked.
-              </p>
-            </div>
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="detail-status"
+                    style={{ color: 'var(--color-text)' }}
+                    className="text-[14px] font-semibold"
+                  >
+                    Status
+                  </label>
+                  <select
+                    id="detail-status"
+                    value={status === 'coming_soon' ? 'disabled' : status}
+                    onChange={(e) => setStatus(e.target.value as 'active' | 'disabled')}
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      color: 'var(--color-text)',
+                    }}
+                    className="opastar-transition w-full min-h-[44px] rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 text-[15px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+                  >
+                    <option value="active">Active</option>
+                    <option value="disabled">Disabled</option>
+                  </select>
+                </div>
+              </div>
+            </Card>
 
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="detail-post-logout-uris"
-                style={{ color: 'var(--color-text)' }}
-                className="text-[14px] font-semibold"
-              >
-                Post-logout redirect URIs (optional, one per line)
-              </label>
-              <textarea
-                id="detail-post-logout-uris"
-                rows={2}
-                value={postLogoutUrisRaw}
-                onChange={(e) => setPostLogoutUrisRaw(e.target.value)}
-                style={{
-                  backgroundColor: 'var(--color-surface-2)',
-                  color: 'var(--color-text)',
-                }}
-                className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
-              />
-            </div>
+            <Card variant="surface" padding="lg" className="flex flex-col gap-5">
+              <h2 className="type-h3 text-[19px]">OAuth & OIDC parameters</h2>
 
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={app.clientType === 'public' ? true : requirePkce}
-                disabled={app.clientType === 'public'}
-                onChange={(e) => setRequirePkce(e.target.checked)}
-                className="mt-1 h-4 w-4 rounded accent-[var(--color-accent)] cursor-pointer"
-              />
-              <div className="text-[14px]">
-                <span className="font-semibold">Enforce PKCE S256 code challenge</span>
-                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px] mt-0.5">
-                  Mandatory for public clients and recommended for confidential clients.
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="detail-redirect-uris"
+                  style={{ color: 'var(--color-text)' }}
+                  className="text-[14px] font-semibold"
+                >
+                  Exact redirect URIs (one per line)
+                </label>
+                <textarea
+                  id="detail-redirect-uris"
+                  rows={3}
+                  required
+                  value={redirectUrisRaw}
+                  onChange={(e) => setRedirectUrisRaw(e.target.value)}
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    color: 'var(--color-text)',
+                  }}
+                  className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+                />
+                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px]">
+                  HTTPS enforced. Wildcards and fragments are blocked.
                 </p>
               </div>
-            </label>
-          </Card>
 
-          <div className="flex justify-end gap-3">
-            <Button variant="primary" type="submit" loading={savingConfig}>
-              Save configuration
-            </Button>
-          </div>
-        </form>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="detail-post-logout-uris"
+                  style={{ color: 'var(--color-text)' }}
+                  className="text-[14px] font-semibold"
+                >
+                  Post-logout redirect URIs (optional, one per line)
+                </label>
+                <textarea
+                  id="detail-post-logout-uris"
+                  rows={2}
+                  value={postLogoutUrisRaw}
+                  onChange={(e) => setPostLogoutUrisRaw(e.target.value)}
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    color: 'var(--color-text)',
+                  }}
+                  className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+                />
+              </div>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={app.clientType === 'public' ? true : requirePkce}
+                  disabled={app.clientType === 'public'}
+                  onChange={(e) => setRequirePkce(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded accent-[var(--color-accent)] cursor-pointer"
+                />
+                <div className="text-[14px]">
+                  <span className="font-semibold">Enforce PKCE S256 code challenge</span>
+                  <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px] mt-0.5">
+                    Mandatory for public clients and recommended for confidential clients.
+                  </p>
+                </div>
+              </label>
+            </Card>
+
+            <div className="flex justify-end gap-3">
+              <Button variant="primary" type="submit" loading={savingConfig}>
+                Save configuration
+              </Button>
+            </div>
+          </form>
+
+          {/* Danger Zone Card — matches PrivacyPage delete card */}
+          <Card variant="surface" padding="lg">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                <span
+                  style={{
+                    backgroundColor: 'var(--color-error-tint)',
+                    color: 'var(--color-error)',
+                  }}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px]"
+                >
+                  <Trash2 className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="type-h3 text-[19px]">Delete application</h2>
+                  <p
+                    style={{ color: 'var(--color-text-secondary)' }}
+                    className="text-[14px] leading-[1.5] mt-1 break-words"
+                  >
+                    Permanently remove{' '}
+                    <span className="font-mono font-medium">{app.clientId}</span> and all of its
+                    credentials, active OAuth tokens, and user connections. This action cannot be
+                    undone.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                  onClick={() => setIsDeleteModalOpen(true)}
+                >
+                  Delete application
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
       )}
 
       {/* TAB 2: Credentials (Confidential only) — matches SecurityPage ListRow */}
@@ -901,6 +949,13 @@ export function DeveloperAppDetailPage() {
           active versioned credential.
         </Alert>
       </Modal>
+
+      {/* MODAL 5: Delete Application Permanently */}
+      <DeleteAppModal
+        target={isDeleteModalOpen ? app : null}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onDeleted={() => navigate('/developer/apps', { replace: true })}
+      />
     </DeveloperLayout>
   );
 }

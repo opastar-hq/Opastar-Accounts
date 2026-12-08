@@ -147,6 +147,17 @@ export function createDeveloperRouter(params: {
     }
   });
 
+  // 5b. Permanently delete application
+  router.delete('/apps/:clientId', requireSensitiveOwner, async (req, res) => {
+    try {
+      const auditCtx = getAuditContext(req, res);
+      const result = await developerService.deleteApp(req.params.clientId, auditCtx);
+      sendSuccess(res, 200, result);
+    } catch (error) {
+      handleDeveloperError(res, error, 'delete-app');
+    }
+  });
+
   // 6. Generate versioned credential
   router.post('/apps/:clientId/credentials', requireSensitiveOwner, async (req, res) => {
     try {

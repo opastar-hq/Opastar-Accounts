@@ -6,6 +6,9 @@ import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { ProductSwitcher } from './ProductSwitcher';
 import { Avatar } from './Avatar';
+import { Modal } from './Modal';
+import { Button } from './Button';
+import { Alert } from './Alert';
 import { useAuth } from '../../context/AuthContext';
 import { contentEn } from '../../content/content.en';
 
@@ -16,6 +19,7 @@ interface HeaderProps {
 export function Header({ variant = 'auth' }: HeaderProps) {
   const { user, signingOut, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 64, right: 24 });
@@ -65,9 +69,15 @@ export function Header({ variant = 'auth' }: HeaderProps) {
     };
   }, [menuOpen]);
 
-  const handleSignOut = async () => {
+  const handleRequestSignOut = () => {
     if (signingOut) return;
     setMenuOpen(false);
+    setSignOutConfirmOpen(true);
+  };
+
+  const handleConfirmSignOut = async () => {
+    if (signingOut) return;
+    setSignOutConfirmOpen(false);
     await signOut({ reason: 'user' });
   };
 
@@ -190,7 +200,7 @@ export function Header({ variant = 'auth' }: HeaderProps) {
                 type="button"
                 role="menuitem"
                 disabled={signingOut}
-                onClick={handleSignOut}
+                onClick={handleRequestSignOut}
                 style={{ color: 'var(--color-error)' }}
                 className="opastar-transition w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-error-tint)] cursor-pointer text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -201,6 +211,40 @@ export function Header({ variant = 'auth' }: HeaderProps) {
           </div>,
           document.body
         )}
+
+      <Modal
+        open={signOutConfirmOpen}
+        onClose={() => !signingOut && setSignOutConfirmOpen(false)}
+        title="Sign out of Opastar?"
+        description={user ? `Active account: ${user.email}` : undefined}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setSignOutConfirmOpen(false)}
+              disabled={signingOut}
+            >
+              Stay signed in
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              leftIcon={<LogOut className="h-4 w-4" />}
+              onClick={handleConfirmSignOut}
+              loading={signingOut}
+            >
+              {contentEn.header.accountMenu.signOut}
+            </Button>
+          </>
+        }
+      >
+        <Alert variant="warning" title="Session will end on this device">
+          You will be signed out of your current Opastar session. Any unsaved changes on open pages
+          will be lost, and you will need to sign in again (including two-factor verification if
+          enabled) to continue.
+        </Alert>
+      </Modal>
     </header>
   );
 }

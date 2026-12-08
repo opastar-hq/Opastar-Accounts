@@ -703,6 +703,47 @@ export class DeveloperService {
     return { success: true };
   }
 
+  async deleteApp(
+    clientId: string,
+    auditCtx: AuditContext
+  ): Promise<{ success: boolean; clientId: string }> {
+    this.ensureDb();
+    const prisma = this.databaseService.getClient();
+
+    const existing = await prisma.oAuthClient.findUnique({
+      where: { clientId },
+      include: {
+        credentials: {
+          select: { id: true },
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new DeveloperServiceError(404, 'APP_NOT_FOUND', `Application "${clientId}" not found.`);
+    }
+
+    await prisma.oAuthClient.delete({
+      where: { clientId },
+    });
+
+    await this.recordAudit({
+      actorUserId: auditCtx.actorUserId,
+      action: 'app.delete',
+      targetClientId: existing.clientId,
+      ipAddress: auditCtx.ipAddress,
+      userAgent: auditCtx.userAgent,
+      details: {
+        name: existing.name,
+        domain: existing.domain,
+        clientType: existing.clientType,
+        deletedCredentialsCount: existing.credentials?.length ?? 0,
+      },
+    });
+
+    return { success: true, clientId: existing.clientId };
+  }
+
   async listAuditLogs(params?: {
     limit?: number;
     offset?: number;

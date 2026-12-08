@@ -116,7 +116,7 @@ export interface GeneratedCredentialResult {
   rawSecret: string;
 }
 
-class DeveloperApiError extends Error {
+export class DeveloperApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
@@ -188,6 +188,15 @@ export const developerClient = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
+  },
+
+  async deleteApp(clientId: string): Promise<{ success: boolean; clientId: string }> {
+    return request<{ success: boolean; clientId: string }>(
+      `/apps/${encodeURIComponent(clientId)}`,
+      {
+        method: 'DELETE',
+      }
+    );
   },
 
   async generateCredential(

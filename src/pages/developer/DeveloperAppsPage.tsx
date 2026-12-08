@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Shield,
+  Trash2,
 } from 'lucide-react';
 import { DeveloperLayout } from '../../layouts/DeveloperLayout';
 import { Card } from '../../design/components/Card';
@@ -17,6 +18,7 @@ import { Badge } from '../../design/components/Badge';
 import { Alert } from '../../design/components/Alert';
 import { Skeleton } from '../../design/components/Skeleton';
 import { ProductIcon } from '../../design/components/ProductIcon';
+import { DeleteAppModal } from './DeleteAppModal';
 import {
   developerClient,
   type DeveloperAppSummary,
@@ -30,6 +32,7 @@ export function DeveloperAppsPage() {
   const [search, setSearch] = useState('');
   const [clientTypeFilter, setClientTypeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [deleteTarget, setDeleteTarget] = useState<DeveloperAppSummary | null>(null);
 
   const loadApps = async () => {
     try {
@@ -244,12 +247,28 @@ export function DeveloperAppsPage() {
                       Manage
                     </Button>
                   </Link>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                    onClick={() => setDeleteTarget(app)}
+                  >
+                    Delete
+                  </Button>
                 </div>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      <DeleteAppModal
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={(deletedId) => {
+          setApps((prev) => prev.filter((item) => item.clientId !== deletedId));
+        }}
+      />
     </DeveloperLayout>
   );
 }
