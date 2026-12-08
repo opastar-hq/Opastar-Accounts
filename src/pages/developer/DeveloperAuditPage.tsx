@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
-  RefreshCw,
-  Search,
   ChevronLeft,
   ChevronRight,
+  FileText,
+  RefreshCw,
+  Search,
 } from 'lucide-react';
 import { DeveloperLayout } from '../../layouts/DeveloperLayout';
 import { Card } from '../../design/components/Card';
 import { Button } from '../../design/components/Button';
 import { Badge } from '../../design/components/Badge';
 import { Alert } from '../../design/components/Alert';
+import { ListRow } from '../../design/components/ListRow';
 import { Skeleton } from '../../design/components/Skeleton';
 import {
   developerClient,
@@ -60,13 +62,13 @@ export function DeveloperAuditPage() {
 
   return (
     <DeveloperLayout
-      title="Developer Audit Logs"
-      subtitle="Append-only immutable security audit trail for application registrations and credential events."
+      title="Audit logs"
+      subtitle="Append-only security record for client registrations and credential updates."
       actions={
         <Button
           variant="secondary"
           size="sm"
-          leftIcon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />}
+          leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />}
           onClick={loadAuditLogs}
           disabled={loading}
         >
@@ -75,15 +77,13 @@ export function DeveloperAuditPage() {
       }
     >
       {error && (
-        <div className="mb-6">
-          <Alert variant="error" title="Error">
-            {error}
-          </Alert>
-        </div>
+        <Alert variant="error" title="Error">
+          {error}
+        </Alert>
       )}
 
       {/* Filter Bar */}
-      <Card variant="surface" padding="md" className="mb-6">
+      <Card variant="surface" padding="md">
         <form onSubmit={handleFilterSubmit} className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search
@@ -92,14 +92,14 @@ export function DeveloperAuditPage() {
             />
             <input
               type="text"
-              placeholder="Filter by client ID (e.g. opastar-web, kespend)..."
+              placeholder="Filter by client ID (e.g. opastar-web)..."
               value={clientFilter}
               onChange={(e) => setClientFilter(e.target.value)}
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 color: 'var(--color-text)',
               }}
-              className="opastar-transition w-full min-h-[42px] pl-10 pr-4 py-2 rounded-[12px] text-[14px] font-mono border border-[var(--color-input-border)] placeholder:text-[var(--color-text-secondary)]/70 focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+              className="opastar-transition w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-[12px] text-[15px] font-mono border border-[var(--color-input-border)] placeholder:text-[var(--color-text-secondary)]/70 focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
             />
           </div>
           <Button variant="secondary" size="sm" type="submit" className="shrink-0">
@@ -108,89 +108,47 @@ export function DeveloperAuditPage() {
         </form>
       </Card>
 
-      {/* Logs Card */}
+      {/* Logs Card — matches Account ListRow pattern */}
       <Card variant="surface" padding="lg">
         {loading && logs.length === 0 ? (
           <div className="flex flex-col gap-3">
             {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-16 w-full" />
+              <Skeleton key={i} className="h-14 w-full" />
             ))}
           </div>
         ) : logs.length === 0 ? (
-          <div
-            style={{ color: 'var(--color-text-secondary)' }}
-            className="py-10 text-center text-[14px]"
-          >
+          <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] py-4">
             No audit records found matching your criteria.
-          </div>
+          </p>
         ) : (
           <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
             {logs.map((log) => (
-              <div
+              <ListRow
                 key={log.id}
-                className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-              >
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[13px] font-bold break-all">
-                      {log.action}
-                    </span>
-                    {log.targetClientId && (
-                      <Badge variant="neutral" className="font-mono text-[11px]">
-                        {log.targetClientId}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div
+                icon={<FileText className="h-4 w-4" />}
+                title={<span className="font-mono text-[14px]">{log.action}</span>}
+                meta={
+                  log.targetClientId ? (
+                    <Badge variant="neutral" className="font-mono text-[11px]">
+                      {log.targetClientId}
+                    </Badge>
+                  ) : undefined
+                }
+                subtitle={`By ${log.actorName} (${log.actorEmail})${
+                  log.ipAddress ? ` · IP ${log.ipAddress}` : ''
+                }`}
+                trailing={
+                  <span
                     style={{ color: 'var(--color-text-secondary)' }}
-                    className="text-[12px] break-words"
+                    className="text-[12px] tabular-nums whitespace-nowrap"
                   >
-                    Actor:{' '}
-                    <span style={{ color: 'var(--color-text)' }} className="font-semibold">
-                      {log.actorName}
-                    </span>{' '}
-                    ({log.actorEmail})
-                    {log.ipAddress ? ` · IP: ${log.ipAddress}` : ''}
-                  </div>
-
-                  {log.userAgent && (
-                    <div
-                      style={{ color: 'var(--color-text-secondary)' }}
-                      className="text-[11px] break-all font-mono"
-                    >
-                      UA: {log.userAgent}
-                    </div>
-                  )}
-
-                  {Boolean(
-                    log.details &&
-                      typeof log.details === 'object' &&
-                      Object.keys(log.details).length > 0
-                  ) && (
-                    <pre
-                      style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border-subtle)',
-                        color: 'var(--color-text-secondary)',
-                      }}
-                      className="mt-1.5 p-2.5 rounded-[10px] border font-mono text-[11px] overflow-x-auto max-h-48"
-                    >
-                      {String(JSON.stringify(log.details, null, 2))}
-                    </pre>
-                  )}
-                </div>
-
-                <div
-                  style={{ color: 'var(--color-text-secondary)' }}
-                  className="text-[12px] tabular-nums whitespace-nowrap shrink-0"
-                >
-                  {new Date(log.createdAt).toLocaleString(undefined, {
-                    dateStyle: 'short',
-                    timeStyle: 'medium',
-                  })}
-                </div>
-              </div>
+                    {new Date(log.createdAt).toLocaleString(undefined, {
+                      dateStyle: 'short',
+                      timeStyle: 'medium',
+                    })}
+                  </span>
+                }
+              />
             ))}
           </div>
         )}

@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
-  KeyRound,
-  Copy,
   Check,
+  Copy,
   Eye,
   EyeOff,
-  AlertTriangle,
-  Trash2,
+  FileText,
+  History,
+  KeyRound,
   Plus,
   RefreshCw,
-  History,
   Settings,
+  Trash2,
 } from 'lucide-react';
 import { DeveloperLayout } from '../../layouts/DeveloperLayout';
 import { Card } from '../../design/components/Card';
@@ -21,7 +22,9 @@ import { Badge } from '../../design/components/Badge';
 import { Alert } from '../../design/components/Alert';
 import { Modal } from '../../design/components/Modal';
 import { Input } from '../../design/components/Input';
+import { ListRow } from '../../design/components/ListRow';
 import { Skeleton } from '../../design/components/Skeleton';
+import { useToast } from '../../design/components/Toast';
 import {
   developerClient,
   type DeveloperAppDetail,
@@ -30,6 +33,7 @@ import {
 
 export function DeveloperAppDetailPage() {
   const { clientId } = useParams<{ clientId: string }>();
+  const { showToast } = useToast();
 
   const [app, setApp] = useState<DeveloperAppDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +51,6 @@ export function DeveloperAppDetailPage() {
   const [postLogoutUrisRaw, setPostLogoutUrisRaw] = useState('');
   const [allowedScopes, setAllowedScopes] = useState<string[]>([]);
   const [savingConfig, setSavingConfig] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
 
   // New Secret Modal
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -130,7 +133,6 @@ export function DeveloperAppDetailPage() {
     try {
       setSavingConfig(true);
       setError(null);
-      setSaveSuccess(false);
 
       const redirectUris = redirectUrisRaw
         .split('\n')
@@ -155,8 +157,7 @@ export function DeveloperAppDetailPage() {
       });
 
       setApp(updated);
-      setSaveSuccess(true);
-      window.setTimeout(() => setSaveSuccess(false), 4000);
+      showToast('Application configuration updated.', 'success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update application.');
     } finally {
@@ -188,6 +189,7 @@ export function DeveloperAppDetailPage() {
       setShowPlaintext(false);
       setSecretCopied(false);
 
+      showToast('Client secret generated.', 'success');
       await loadApp();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate credential.');
@@ -205,6 +207,7 @@ export function DeveloperAppDetailPage() {
         reason: revokeReason.trim() || undefined,
       });
 
+      showToast(`Revoked credential ${revokingKeyId}.`, 'info');
       setRevokingKeyId(null);
       setRevokeReason('');
       await loadApp();
@@ -222,6 +225,7 @@ export function DeveloperAppDetailPage() {
       setError(null);
       await developerClient.decommissionLegacySecret(clientId);
       setIsDecommissionModalOpen(false);
+      showToast('Legacy client secret decommissioned.', 'info');
       await loadApp();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to decommission legacy secret.');
@@ -230,16 +234,17 @@ export function DeveloperAppDetailPage() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard?.writeText(text);
+  const copyToClipboard = async (text: string) => {
+    await navigator.clipboard?.writeText(text);
     setSecretCopied(true);
+    showToast('Client secret copied to clipboard.', 'success');
     window.setTimeout(() => setSecretCopied(false), 3000);
   };
 
   if (loading && !app) {
     return (
       <DeveloperLayout>
-        <div className="flex flex-col gap-4 max-w-3xl">
+        <div className="flex flex-col gap-4">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-64 w-full" rounded="lg" />
           <Skeleton className="h-48 w-full" rounded="lg" />
@@ -256,7 +261,7 @@ export function DeveloperAppDetailPage() {
             style={{ color: 'var(--color-warning)' }}
             className="h-10 w-10 mx-auto mb-3"
           />
-          <h2 className="type-h3 text-[18px]">Application not found</h2>
+          <h2 className="type-h3 text-[19px]">Application not found</h2>
           <p style={{ color: 'var(--color-text-secondary)' }} className="mt-1 text-[14px]">
             The requested client ID "{clientId}" does not exist.
           </p>
@@ -272,92 +277,88 @@ export function DeveloperAppDetailPage() {
     );
   }
 
+  const tabs: Array<{
+    id: 'config' | 'credentials' | 'audit';
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'config', label: 'Configuration', Icon: Settings },
+    ...(app.clientType === 'confidential'
+      ? [
+          {
+            id: 'credentials' as const,
+            label: `Credentials (${app.credentials.filter((c) => !c.isRevoked).length})`,
+            Icon: KeyRound,
+          },
+        ]
+      : []),
+    { id: 'audit', label: 'Audit trail', Icon: History },
+  ];
+
   return (
     <DeveloperLayout
       title={app.name}
       subtitle={`Client ID: ${app.clientId} · ${app.domain}`}
       actions={
         <Link to="/developer/apps">
-          <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />}>
+          <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}>
             All applications
           </Button>
         </Link>
       }
     >
       {error && (
-        <div className="mb-6">
-          <Alert variant="error" title="Error">
-            {error}
-          </Alert>
-        </div>
+        <Alert variant="error" title="Error">
+          {error}
+        </Alert>
       )}
 
-      {saveSuccess && (
-        <div className="mb-6">
-          <Alert variant="success" title="Saved">
-            Application configuration updated successfully.
-          </Alert>
+      {/* Segmented pill tab bar matching ThemeToggle style */}
+      <div className="overflow-x-auto pb-1">
+        <div
+          role="tablist"
+          aria-label="Application settings sections"
+          style={{
+            backgroundColor: 'var(--color-surface)',
+            borderColor: 'var(--color-card-border)',
+          }}
+          className="inline-flex items-center gap-1 rounded-full border p-1"
+        >
+          {tabs.map(({ id, label, Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(id)}
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--color-surface-2)',
+                        color: 'var(--color-text)',
+                        boxShadow: 'var(--shadow-card)',
+                      }
+                    : {
+                        color: 'var(--color-text-secondary)',
+                      }
+                }
+                className="opastar-transition inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:text-[var(--color-text)]"
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
-      )}
-
-      {/* Tabs Header */}
-      <div
-        style={{ borderColor: 'var(--color-border-subtle)' }}
-        className="flex items-center gap-2 border-b mb-6 overflow-x-auto"
-      >
-        <button
-          type="button"
-          onClick={() => setActiveTab('config')}
-          style={{
-            borderColor: activeTab === 'config' ? 'var(--color-link)' : 'transparent',
-            color: activeTab === 'config' ? 'var(--color-link)' : 'var(--color-text-secondary)',
-          }}
-          className="opastar-transition flex items-center gap-2 px-4 py-2.5 text-[14px] font-semibold border-b-2 whitespace-nowrap shrink-0 cursor-pointer hover:text-[var(--color-text)]"
-        >
-          <Settings className="h-4 w-4" />
-          <span>Configuration</span>
-        </button>
-
-        {app.clientType === 'confidential' && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('credentials')}
-            style={{
-              borderColor: activeTab === 'credentials' ? 'var(--color-link)' : 'transparent',
-              color:
-                activeTab === 'credentials' ? 'var(--color-link)' : 'var(--color-text-secondary)',
-            }}
-            className="opastar-transition flex items-center gap-2 px-4 py-2.5 text-[14px] font-semibold border-b-2 whitespace-nowrap shrink-0 cursor-pointer hover:text-[var(--color-text)]"
-          >
-            <KeyRound className="h-4 w-4" />
-            <span>Credentials ({app.credentials.filter((c) => !c.isRevoked).length})</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('audit')}
-          style={{
-            borderColor: activeTab === 'audit' ? 'var(--color-link)' : 'transparent',
-            color: activeTab === 'audit' ? 'var(--color-link)' : 'var(--color-text-secondary)',
-          }}
-          className="opastar-transition flex items-center gap-2 px-4 py-2.5 text-[14px] font-semibold border-b-2 whitespace-nowrap shrink-0 cursor-pointer hover:text-[var(--color-text)]"
-        >
-          <History className="h-4 w-4" />
-          <span>Audit trail</span>
-        </button>
       </div>
 
       {/* TAB 1: Configuration Form */}
       {activeTab === 'config' && (
-        <form onSubmit={handleSaveConfig} className="flex flex-col gap-6 max-w-3xl">
+        <form onSubmit={handleSaveConfig} className="flex flex-col gap-6">
           <Card variant="surface" padding="lg" className="flex flex-col gap-5">
-            <h2
-              style={{ borderColor: 'var(--color-border-subtle)' }}
-              className="type-h3 text-[18px] border-b pb-3"
-            >
-              Application metadata
-            </h2>
+            <h2 className="type-h3 text-[19px]">Application metadata</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
@@ -404,7 +405,7 @@ export function DeveloperAppDetailPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-semibold">Client type</span>
                 <div
@@ -447,12 +448,7 @@ export function DeveloperAppDetailPage() {
           </Card>
 
           <Card variant="surface" padding="lg" className="flex flex-col gap-5">
-            <h2
-              style={{ borderColor: 'var(--color-border-subtle)' }}
-              className="type-h3 text-[18px] border-b pb-3"
-            >
-              OAuth & OIDC parameters
-            </h2>
+            <h2 className="type-h3 text-[19px]">OAuth & OIDC parameters</h2>
 
             <div className="flex flex-col gap-1.5">
               <label
@@ -474,7 +470,7 @@ export function DeveloperAppDetailPage() {
                 }}
                 className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
               />
-              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px]">
+              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px]">
                 HTTPS enforced. Wildcards and fragments are blocked.
               </p>
             </div>
@@ -500,23 +496,21 @@ export function DeveloperAppDetailPage() {
               />
             </div>
 
-            <div className="pt-1">
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={app.clientType === 'public' ? true : requirePkce}
-                  disabled={app.clientType === 'public'}
-                  onChange={(e) => setRequirePkce(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded accent-[var(--color-accent)] cursor-pointer"
-                />
-                <div className="text-[14px]">
-                  <span className="font-semibold">Enforce PKCE S256 code challenge</span>
-                  <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px] mt-0.5">
-                    Mandatory for public clients and recommended for confidential clients.
-                  </p>
-                </div>
-              </label>
-            </div>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={app.clientType === 'public' ? true : requirePkce}
+                disabled={app.clientType === 'public'}
+                onChange={(e) => setRequirePkce(e.target.checked)}
+                className="mt-1 h-4 w-4 rounded accent-[var(--color-accent)] cursor-pointer"
+              />
+              <div className="text-[14px]">
+                <span className="font-semibold">Enforce PKCE S256 code challenge</span>
+                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px] mt-0.5">
+                  Mandatory for public clients and recommended for confidential clients.
+                </p>
+              </div>
+            </label>
           </Card>
 
           <div className="flex justify-end gap-3">
@@ -527,9 +521,9 @@ export function DeveloperAppDetailPage() {
         </form>
       )}
 
-      {/* TAB 2: Credentials (Confidential only) */}
+      {/* TAB 2: Credentials (Confidential only) — matches SecurityPage ListRow */}
       {activeTab === 'credentials' && app.clientType === 'confidential' && (
-        <div className="flex flex-col gap-6 max-w-4xl">
+        <div className="flex flex-col gap-6">
           <Alert variant="info" title="Zero-downtime secret rotation">
             Multiple active credentials can exist concurrently. Generate a new versioned secret,
             deploy it to your application service, verify authentication, and revoke the previous
@@ -555,15 +549,11 @@ export function DeveloperAppDetailPage() {
             </Alert>
           )}
 
-          {/* Versioned Credentials Card */}
           <Card variant="surface" padding="lg">
-            <div
-              style={{ borderColor: 'var(--color-border-subtle)' }}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 mb-4"
-            >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
               <div>
-                <h2 className="type-h3 text-[18px]">Versioned client credentials</h2>
-                <p style={{ color: 'var(--color-text-secondary)' }} className="mt-0.5 text-[13px]">
+                <h2 className="type-h3 text-[19px]">Versioned client credentials</h2>
+                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
                   All secrets are hashed with Argon2id upon creation. Plaintext values are never stored.
                 </p>
               </div>
@@ -579,60 +569,45 @@ export function DeveloperAppDetailPage() {
             </div>
 
             {app.credentials.length === 0 ? (
-              <div
-                style={{ color: 'var(--color-text-secondary)' }}
-                className="py-8 text-center text-[14px]"
-              >
+              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] py-4">
                 No versioned credentials generated yet. Click "Generate new secret" to create one.
-              </div>
+              </p>
             ) : (
               <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
                 {app.credentials.map((cred) => (
-                  <div
+                  <ListRow
                     key={cred.keyId}
-                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="text-[13px] font-mono font-bold break-all">
-                          {cred.keyId}
-                        </code>
-                        {cred.label && (
-                          <span
-                            style={{ color: 'var(--color-text-secondary)' }}
-                            className="text-[12px] font-medium"
-                          >
-                            ({cred.label})
-                          </span>
-                        )}
-                        {cred.isRevoked ? (
-                          <Badge variant="error">Revoked</Badge>
-                        ) : cred.isExpired ? (
-                          <Badge variant="warning">Expired</Badge>
-                        ) : (
-                          <Badge variant="success">Active</Badge>
-                        )}
-                      </div>
-
-                      <div
-                        style={{ color: 'var(--color-text-secondary)' }}
-                        className="flex flex-wrap items-center gap-3 text-[12px] tabular-nums"
-                      >
-                        <span>Created: {new Date(cred.createdAt).toLocaleDateString()}</span>
-                        {cred.expiresAt && (
-                          <span>· Expires: {new Date(cred.expiresAt).toLocaleDateString()}</span>
-                        )}
-                        {cred.revokedAt && (
-                          <span style={{ color: 'var(--color-error)' }}>
-                            · Revoked {new Date(cred.revokedAt).toLocaleDateString()}
-                            {cred.revokedReason ? ` (${cred.revokedReason})` : ''}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {!cred.isRevoked && (
-                      <div className="shrink-0">
+                    icon={<KeyRound className="h-4.5 w-4.5" />}
+                    title={
+                      <span className="font-mono text-[14px] break-all">
+                        {cred.keyId}
+                        {cred.label ? ` · ${cred.label}` : ''}
+                      </span>
+                    }
+                    meta={
+                      cred.isRevoked ? (
+                        <Badge variant="error">Revoked</Badge>
+                      ) : cred.isExpired ? (
+                        <Badge variant="warning">Expired</Badge>
+                      ) : (
+                        <Badge variant="success">Active</Badge>
+                      )
+                    }
+                    subtitle={[
+                      `Created ${new Date(cred.createdAt).toLocaleDateString()}`,
+                      cred.expiresAt
+                        ? `Expires ${new Date(cred.expiresAt).toLocaleDateString()}`
+                        : null,
+                      cred.revokedAt
+                        ? `Revoked ${new Date(cred.revokedAt).toLocaleDateString()}${
+                            cred.revokedReason ? ` (${cred.revokedReason})` : ''
+                          }`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    trailing={
+                      !cred.isRevoked ? (
                         <Button
                           variant="danger"
                           size="sm"
@@ -644,9 +619,9 @@ export function DeveloperAppDetailPage() {
                         >
                           Revoke
                         </Button>
-                      </div>
-                    )}
-                  </div>
+                      ) : undefined
+                    }
+                  />
                 ))}
               </div>
             )}
@@ -656,21 +631,20 @@ export function DeveloperAppDetailPage() {
 
       {/* TAB 3: Audit Trail */}
       {activeTab === 'audit' && (
-        <Card variant="surface" padding="lg" className="max-w-4xl">
-          <div
-            style={{ borderColor: 'var(--color-border-subtle)' }}
-            className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 mb-4"
-          >
+        <Card variant="surface" padding="lg">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
-              <h2 className="type-h3 text-[18px]">Audit trail for {app.clientId}</h2>
-              <p style={{ color: 'var(--color-text-secondary)' }} className="mt-0.5 text-[13px]">
-                Immutable record of management actions performed on this application.
+              <h2 className="type-h3 text-[19px]">Audit trail</h2>
+              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
+                Management actions recorded for {app.clientId}.
               </p>
             </div>
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? 'animate-spin' : ''}`} />}
+              leftIcon={
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? 'animate-spin' : ''}`} />
+              }
               onClick={loadClientAudit}
             >
               Refresh
@@ -683,53 +657,31 @@ export function DeveloperAppDetailPage() {
               <Skeleton className="h-14 w-full" />
             </div>
           ) : clientAuditLogs.length === 0 ? (
-            <div
-              style={{ color: 'var(--color-text-secondary)' }}
-              className="py-8 text-center text-[14px]"
-            >
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] py-4">
               No audit records recorded for this application yet.
-            </div>
+            </p>
           ) : (
             <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
               {clientAuditLogs.map((log) => (
-                <div
+                <ListRow
                   key={log.id}
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <span className="font-mono text-[13px] font-bold break-all">
-                      {log.action}
-                    </span>
-                    <div
+                  icon={<FileText className="h-4 w-4" />}
+                  title={<span className="font-mono text-[14px]">{log.action}</span>}
+                  subtitle={`${log.actorName} (${log.actorEmail})${
+                    log.ipAddress ? ` · IP ${log.ipAddress}` : ''
+                  }`}
+                  trailing={
+                    <span
                       style={{ color: 'var(--color-text-secondary)' }}
-                      className="text-[12px] break-words"
+                      className="text-[12px] tabular-nums whitespace-nowrap"
                     >
-                      Actor: {log.actorName} ({log.actorEmail})
-                      {log.ipAddress ? ` · IP: ${log.ipAddress}` : ''}
-                    </div>
-                    {Boolean(log.details && typeof log.details === 'object') && (
-                      <pre
-                        style={{
-                          backgroundColor: 'var(--color-surface-2)',
-                          borderColor: 'var(--color-border-subtle)',
-                          color: 'var(--color-text-secondary)',
-                        }}
-                        className="mt-1 p-2.5 rounded-[10px] border font-mono text-[11px] overflow-x-auto"
-                      >
-                        {String(JSON.stringify(log.details, null, 2))}
-                      </pre>
-                    )}
-                  </div>
-                  <div
-                    style={{ color: 'var(--color-text-secondary)' }}
-                    className="text-[12px] tabular-nums whitespace-nowrap shrink-0"
-                  >
-                    {new Date(log.createdAt).toLocaleString(undefined, {
-                      dateStyle: 'short',
-                      timeStyle: 'medium',
-                    })}
-                  </div>
-                </div>
+                      {new Date(log.createdAt).toLocaleString(undefined, {
+                        dateStyle: 'short',
+                        timeStyle: 'medium',
+                      })}
+                    </span>
+                  }
+                />
               ))}
             </div>
           )}
@@ -742,6 +694,26 @@ export function DeveloperAppDetailPage() {
         onClose={() => !generatingSecret && setIsGenerateModalOpen(false)}
         title="Generate new client secret"
         description="A high-entropy 256-bit cryptographic secret will be generated and shown once."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsGenerateModalOpen(false)}
+              disabled={generatingSecret}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleGenerateSecret}
+              loading={generatingSecret}
+            >
+              Generate secret
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-4">
           <Input
@@ -762,25 +734,6 @@ export function DeveloperAppDetailPage() {
               setSecretExpiresDays(e.target.value === '' ? '' : parseInt(e.target.value, 10))
             }
           />
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsGenerateModalOpen(false)}
-              disabled={generatingSecret}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleGenerateSecret}
-              loading={generatingSecret}
-            >
-              Generate secret
-            </Button>
-          </div>
         </div>
       </Modal>
 
@@ -789,6 +742,11 @@ export function DeveloperAppDetailPage() {
         open={Boolean(revealedSecret)}
         onClose={() => setRevealedSecret(null)}
         title="Secret generated"
+        footer={
+          <Button variant="primary" size="sm" onClick={() => setRevealedSecret(null)}>
+            I have saved this secret
+          </Button>
+        }
       >
         {revealedSecret && (
           <div className="flex flex-col gap-4">
@@ -808,7 +766,7 @@ export function DeveloperAppDetailPage() {
                   backgroundColor: 'var(--color-surface-2)',
                   borderColor: 'var(--color-card-border)',
                 }}
-                className="px-3 py-2.5 rounded-[12px] border font-mono text-[13px] break-all"
+                className="px-3.5 py-2.5 rounded-[12px] border font-mono text-[13px] break-all"
               >
                 {revealedSecret.keyId}
               </div>
@@ -849,7 +807,7 @@ export function DeveloperAppDetailPage() {
                     backgroundColor: 'var(--color-surface-2)',
                     color: 'var(--color-text)',
                   }}
-                  className="flex-1 min-h-[42px] px-3 py-2 rounded-[12px] font-mono text-[13px] border border-[var(--color-input-border)] select-all focus:outline-none"
+                  className="flex-1 min-h-[42px] px-3.5 py-2 rounded-[12px] font-mono text-[13px] border border-[var(--color-input-border)] select-all focus:outline-none"
                 />
                 <Button
                   variant="secondary"
@@ -867,12 +825,6 @@ export function DeveloperAppDetailPage() {
                 </Button>
               </div>
             </div>
-
-            <div className="flex justify-end pt-2">
-              <Button variant="primary" size="sm" onClick={() => setRevealedSecret(null)}>
-                I have saved this secret
-              </Button>
-            </div>
           </div>
         )}
       </Modal>
@@ -882,23 +834,8 @@ export function DeveloperAppDetailPage() {
         open={Boolean(revokingKeyId)}
         onClose={() => !revoking && setRevokingKeyId(null)}
         title="Revoke credential"
-      >
-        <div className="flex flex-col gap-4">
-          <p className="text-[14px] leading-[1.5]">
-            Are you sure you want to revoke credential{' '}
-            <code className="font-mono font-bold break-all">{revokingKeyId}</code>? Instances using
-            this secret will immediately lose authentication access.
-          </p>
-
-          <Input
-            label="Reason for revocation (optional)"
-            placeholder="e.g. Scheduled rotation completed"
-            value={revokeReason}
-            onChange={(e) => setRevokeReason(e.target.value)}
-            autoFocus
-          />
-
-          <div className="flex justify-end gap-2 pt-2">
+        footer={
+          <>
             <Button
               variant="secondary"
               size="sm"
@@ -910,7 +847,25 @@ export function DeveloperAppDetailPage() {
             <Button variant="danger" size="sm" onClick={handleRevokeConfirm} loading={revoking}>
               Confirm revoke
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] leading-[1.5]">
+            Are you sure you want to revoke credential{' '}
+            <code style={{ color: 'var(--color-text)' }} className="font-mono font-bold break-all">
+              {revokingKeyId}
+            </code>
+            ? Instances using this secret will immediately lose authentication access.
+          </p>
+
+          <Input
+            label="Reason for revocation (optional)"
+            placeholder="e.g. Scheduled rotation completed"
+            value={revokeReason}
+            onChange={(e) => setRevokeReason(e.target.value)}
+            autoFocus
+          />
         </div>
       </Modal>
 
@@ -919,15 +874,8 @@ export function DeveloperAppDetailPage() {
         open={isDecommissionModalOpen}
         onClose={() => !decommissioning && setIsDecommissionModalOpen(false)}
         title="Decommission legacy client secret"
-      >
-        <div className="flex flex-col gap-4">
-          <Alert variant="warning" title="Permanent decommissioning">
-            This clears the single unversioned legacy secret hash for{' '}
-            <code className="font-mono">{app.clientId}</code>. Ensure your service already uses an
-            active versioned credential.
-          </Alert>
-
-          <div className="flex justify-end gap-2 pt-2">
+        footer={
+          <>
             <Button
               variant="secondary"
               size="sm"
@@ -944,8 +892,14 @@ export function DeveloperAppDetailPage() {
             >
               Confirm decommission
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        <Alert variant="warning" title="Permanent decommissioning">
+          This clears the single unversioned legacy secret hash for{' '}
+          <code className="font-mono">{app.clientId}</code>. Ensure your service already uses an
+          active versioned credential.
+        </Alert>
       </Modal>
     </DeveloperLayout>
   );

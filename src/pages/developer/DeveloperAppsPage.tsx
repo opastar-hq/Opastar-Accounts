@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Search,
-  Plus,
-  Lock,
+  ChevronRight,
   Globe,
   KeyRound,
-  Shield,
   Layers,
-  ChevronRight,
+  Lock,
+  Plus,
+  Search,
+  Shield,
 } from 'lucide-react';
 import { DeveloperLayout } from '../../layouts/DeveloperLayout';
 import { Card } from '../../design/components/Card';
@@ -60,26 +60,24 @@ export function DeveloperAppsPage() {
 
   return (
     <DeveloperLayout
-      title="Registered Applications"
-      subtitle="First-party and ecosystem OAuth 2.0 / OpenID Connect client applications."
+      title="Applications"
+      subtitle="Registered OAuth 2.0 and OpenID Connect client applications."
       actions={
         <Link to="/developer/apps/new">
           <Button variant="primary" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
-            Register application
+            Register app
           </Button>
         </Link>
       }
     >
       {error && (
-        <div className="mb-6">
-          <Alert variant="error" title="Error">
-            {error}
-          </Alert>
-        </div>
+        <Alert variant="error" title="Error">
+          {error}
+        </Alert>
       )}
 
-      {/* Filter and Search Bar */}
-      <Card variant="surface" padding="md" className="mb-6">
+      {/* Search & Filters */}
+      <Card variant="surface" padding="md">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <form onSubmit={handleSearchSubmit} className="relative flex-1">
             <Search
@@ -95,7 +93,7 @@ export function DeveloperAppsPage() {
                 backgroundColor: 'var(--color-surface-2)',
                 color: 'var(--color-text)',
               }}
-              className="opastar-transition w-full min-h-[42px] pl-10 pr-4 py-2 rounded-[12px] text-[14px] border border-[var(--color-input-border)] placeholder:text-[var(--color-text-secondary)]/70 focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+              className="opastar-transition w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-[12px] text-[15px] border border-[var(--color-input-border)] placeholder:text-[var(--color-text-secondary)]/70 focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
             />
           </form>
 
@@ -108,7 +106,7 @@ export function DeveloperAppsPage() {
                 backgroundColor: 'var(--color-surface-2)',
                 color: 'var(--color-text)',
               }}
-              className="opastar-transition flex-1 sm:flex-initial min-h-[42px] px-3 py-2 rounded-[12px] text-[13px] border border-[var(--color-input-border)] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+              className="opastar-transition flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2.5 rounded-[12px] text-[14px] border border-[var(--color-input-border)] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
             >
               <option value="all">All types</option>
               <option value="confidential">Confidential</option>
@@ -123,7 +121,7 @@ export function DeveloperAppsPage() {
                 backgroundColor: 'var(--color-surface-2)',
                 color: 'var(--color-text)',
               }}
-              className="opastar-transition flex-1 sm:flex-initial min-h-[42px] px-3 py-2 rounded-[12px] text-[13px] border border-[var(--color-input-border)] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
+              className="opastar-transition flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2.5 rounded-[12px] text-[14px] border border-[var(--color-input-border)] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
             >
               <option value="all">All statuses</option>
               <option value="active">Active</option>
@@ -133,59 +131,49 @@ export function DeveloperAppsPage() {
         </div>
       </Card>
 
-      {/* Apps List */}
+      {/* Apps List — matches ProductsPage card anatomy */}
       {loading ? (
-        <div className="flex flex-col gap-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-28 w-full" rounded="lg" />
-          ))}
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-32 w-full" rounded="lg" />
+          <Skeleton className="h-32 w-full" rounded="lg" />
         </div>
       ) : apps.length === 0 ? (
-        <Card variant="surface" padding="lg" className="text-center py-10">
-          <Layers
-            style={{ color: 'var(--color-text-secondary)' }}
-            className="h-10 w-10 mx-auto mb-3 opacity-60"
-          />
-          <h2 className="type-h3 text-[18px]">No applications found</h2>
-          <p
-            style={{ color: 'var(--color-text-secondary)' }}
-            className="mt-1 text-[14px] max-w-sm mx-auto"
-          >
-            {search || clientTypeFilter !== 'all' || statusFilter !== 'all'
-              ? 'No registered applications match your current filters.'
-              : 'Register your first Opastar application to issue client credentials and enable OAuth/OIDC login.'}
-          </p>
-          <div className="mt-5">
-            <Link to="/developer/apps/new">
-              <Button variant="primary" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
-                Register application
-              </Button>
-            </Link>
+        <Card variant="surface" padding="lg">
+          <div className="flex flex-col items-start gap-2">
+            <Layers
+              style={{ color: 'var(--color-text-secondary)' }}
+              className="h-7 w-7 opacity-70 mb-1"
+            />
+            <p className="text-[16px] font-semibold">No applications found</p>
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
+              {search || clientTypeFilter !== 'all' || statusFilter !== 'all'
+                ? 'No registered applications match your current filters.'
+                : 'Register your first Opastar application to issue client credentials and enable OAuth login.'}
+            </p>
+            <div className="pt-2">
+              <Link to="/developer/apps/new">
+                <Button variant="primary" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
+                  Register app
+                </Button>
+              </Link>
+            </div>
           </div>
         </Card>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {apps.map((app) => (
-            <Card key={app.clientId} variant="surface" padding="md" hoverable>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <Card key={app.clientId} variant="surface" padding="lg">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                  <ProductIcon productId={app.clientId} domain={app.domain} size="md" />
+                  <ProductIcon productId={app.clientId} domain={app.domain} />
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[16px] font-semibold tracking-tight break-words">
+                      <h2 className="text-[17px] sm:text-[18px] font-semibold break-words">
                         {app.name}
                       </h2>
-                      <code
-                        style={{
-                          backgroundColor: 'var(--color-surface-2)',
-                          borderColor: 'var(--color-border-subtle)',
-                          color: 'var(--color-text-secondary)',
-                        }}
-                        className="px-2 py-0.5 rounded-[6px] border text-[12px] font-mono break-all"
-                      >
-                        {app.clientId}
-                      </code>
+                      {app.status === 'active' && <Badge variant="success">Active</Badge>}
+                      {app.status === 'disabled' && <Badge variant="error">Disabled</Badge>}
                       {app.clientType === 'confidential' ? (
                         <Badge variant="accent">
                           <Lock className="h-3 w-3 mr-1" />
@@ -197,20 +185,27 @@ export function DeveloperAppsPage() {
                           Public
                         </Badge>
                       )}
-                      {app.status === 'active' && <Badge variant="success">Active</Badge>}
-                      {app.status === 'disabled' && <Badge variant="error">Disabled</Badge>}
                     </div>
 
                     <p
                       style={{ color: 'var(--color-text-secondary)' }}
-                      className="text-[13px] break-words"
+                      className="text-[13px] mt-0.5 tabular-nums break-words"
                     >
-                      {app.description || `${app.domain} · ${app.href}`}
+                      <span className="font-mono">{app.clientId}</span> · {app.domain}
                     </p>
+
+                    {app.description && (
+                      <p
+                        style={{ color: 'var(--color-text-secondary)' }}
+                        className="text-[14px] leading-[1.5] mt-2 break-words"
+                      >
+                        {app.description}
+                      </p>
+                    )}
 
                     <div
                       style={{ color: 'var(--color-text-secondary)' }}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] pt-0.5 tabular-nums"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] mt-2.5 tabular-nums"
                     >
                       <span className="inline-flex items-center gap-1">
                         <Shield style={{ color: 'var(--color-success)' }} className="h-3.5 w-3.5" />
@@ -229,7 +224,7 @@ export function DeveloperAppsPage() {
                             {app.activeCredentialsCount === 1 ? '' : 's'}
                             {app.hasLegacySecret && (
                               <span style={{ color: 'var(--color-warning)' }} className="text-[11px]">
-                                (+1 Legacy)
+                                (+1 legacy)
                               </span>
                             )}
                           </span>
@@ -239,13 +234,12 @@ export function DeveloperAppsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end w-full sm:w-auto shrink-0">
-                  <Link to={`/developer/apps/${app.clientId}`} className="w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:pt-0.5">
+                  <Link to={`/developer/apps/${app.clientId}`}>
                     <Button
                       variant="secondary"
                       size="sm"
-                      fullWidth
-                      rightIcon={<ChevronRight className="h-4 w-4" />}
+                      rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                     >
                       Manage
                     </Button>
