@@ -51,6 +51,7 @@ export interface ValidatedAuthorizeParams {
     requirePkce: boolean;
     allowedScopes: string[];
     redirectUris: string[];
+    domainVerifiedAt?: Date | null;
   };
   redirectUri: string;
   responseType: 'code';
@@ -364,6 +365,7 @@ export class OidcService {
         allowedScopes: true,
         redirectUris: true,
         status: true,
+        domainVerifiedAt: true,
       },
     });
 

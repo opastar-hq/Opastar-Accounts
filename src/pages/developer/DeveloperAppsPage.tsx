@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Shield,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { DeveloperLayout } from '../../layouts/DeveloperLayout';
@@ -187,6 +188,14 @@ export function DeveloperAppsPage() {
                           <Globe className="h-3 w-3 mr-1" />
                           Public
                         </Badge>
+                      )}
+                      {app.domainVerified ? (
+                        <Badge variant="success">
+                          <ShieldCheck className="h-3 w-3 mr-1" />
+                          Verified domain
+                        </Badge>
+                      ) : (
+                        <Badge variant="neutral">Unverified domain</Badge>
                       )}
                     </div>
 

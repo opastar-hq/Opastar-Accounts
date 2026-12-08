@@ -1335,6 +1335,7 @@ export function createApiV1Router(deps: {
           href: validated.client.href,
           description: validated.client.description,
           isFirstParty: validated.client.isFirstParty,
+          domainVerified: Boolean(validated.client.domainVerifiedAt),
         },
         scopes: validated.scopes,
         accessBlocked,

@@ -16,16 +16,32 @@ export interface OAuthClientSeedDefinition {
   status: 'active' | 'disabled' | 'coming_soon';
 }
 
+import {
+  APP_FIELD_LIMITS,
+  isHostnameMatchingDomain,
+  isValidDnsHostname,
+} from '../../src/lib/developerAppValidation.ts';
+
 /**
  * Exact HTTPS redirect URI validator: rejects wildcards, non-HTTPS URLs (outside explicit dev localhost),
- * fragments, and malformed URIs.
+ * embedded credentials, oversized URLs, fragments, and malformed URIs.
  */
-export function validateExactRedirectUris(uris: readonly string[], allowLocalhost = false): void {
+export function validateExactRedirectUris(
+  uris: readonly string[],
+  allowLocalhost = false,
+  primaryDomain?: string
+): void {
   if (uris.length === 0) {
     throw new Error('At least one exact redirect URI must be registered.');
   }
+  if (uris.length > APP_FIELD_LIMITS.maxRedirectUris) {
+    throw new Error(`At most ${APP_FIELD_LIMITS.maxRedirectUris} redirect URIs may be registered.`);
+  }
 
   for (const raw of uris) {
+    if (raw.length > APP_FIELD_LIMITS.uriMaxLength) {
+      throw new Error(`Redirect URI exceeds ${APP_FIELD_LIMITS.uriMaxLength} characters: ${raw}`);
+    }
     if (raw.includes('*')) {
       throw new Error(`Wildcard redirect URIs are forbidden: ${raw}`);
     }
@@ -35,6 +51,10 @@ export function validateExactRedirectUris(uris: readonly string[], allowLocalhos
       parsed = new URL(raw);
     } catch {
       throw new Error(`Malformed redirect URI: ${raw}`);
+    }
+
+    if (parsed.username || parsed.password) {
+      throw new Error(`Redirect URI must not contain embedded credentials: ${raw}`);
     }
 
     if (parsed.hash) {
@@ -48,6 +68,16 @@ export function validateExactRedirectUris(uris: readonly string[], allowLocalhos
 
     if (parsed.protocol !== 'https:' && !isLocalHttp) {
       throw new Error(`Redirect URI must use HTTPS: ${raw}`);
+    }
+
+    if (!isValidDnsHostname(parsed.hostname, allowLocalhost)) {
+      throw new Error(`Redirect URI must use a valid hostname: ${raw}`);
+    }
+
+    if (primaryDomain && !isHostnameMatchingDomain(parsed.hostname, primaryDomain, allowLocalhost)) {
+      throw new Error(
+        `Redirect URI host (${parsed.hostname}) must match or be a subdomain of ${primaryDomain}.`
+      );
     }
   }
 }
@@ -197,6 +227,7 @@ export async function seedOAuthClients(params: {
           postLogoutRedirectUris: seed.postLogoutRedirectUris,
           allowedScopes: seed.allowedScopes,
           status: seed.status,
+          domainVerificationToken: `opastar-domain-verification=${crypto.randomBytes(24).toString('hex')}`,
         },
       });
     } else if (clientSecretHash !== null && !existing.clientSecretHash) {

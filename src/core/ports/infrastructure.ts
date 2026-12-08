@@ -42,6 +42,7 @@ export interface OAuthAuthorizeContext {
     href: string;
     description: string;
     isFirstParty: boolean;
+    domainVerified?: boolean;
   };
   scopes: string[];
   accessBlocked: boolean;

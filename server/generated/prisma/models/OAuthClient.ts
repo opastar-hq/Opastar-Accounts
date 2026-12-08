@@ -36,6 +36,9 @@ export type OAuthClientMinAggregateOutputType = {
   isFirstParty: boolean | null
   requirePkce: boolean | null
   status: $Enums.OAuthClientStatus | null
+  domainVerificationToken: string | null
+  domainVerifiedAt: Date | null
+  domainVerificationCheckedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -52,6 +55,9 @@ export type OAuthClientMaxAggregateOutputType = {
   isFirstParty: boolean | null
   requirePkce: boolean | null
   status: $Enums.OAuthClientStatus | null
+  domainVerificationToken: string | null
+  domainVerifiedAt: Date | null
+  domainVerificationCheckedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -71,6 +77,9 @@ export type OAuthClientCountAggregateOutputType = {
   postLogoutRedirectUris: number
   allowedScopes: number
   status: number
+  domainVerificationToken: number
+  domainVerifiedAt: number
+  domainVerificationCheckedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -89,6 +98,9 @@ export type OAuthClientMinAggregateInputType = {
   isFirstParty?: true
   requirePkce?: true
   status?: true
+  domainVerificationToken?: true
+  domainVerifiedAt?: true
+  domainVerificationCheckedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -105,6 +117,9 @@ export type OAuthClientMaxAggregateInputType = {
   isFirstParty?: true
   requirePkce?: true
   status?: true
+  domainVerificationToken?: true
+  domainVerifiedAt?: true
+  domainVerificationCheckedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -124,6 +139,9 @@ export type OAuthClientCountAggregateInputType = {
   postLogoutRedirectUris?: true
   allowedScopes?: true
   status?: true
+  domainVerificationToken?: true
+  domainVerifiedAt?: true
+  domainVerificationCheckedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -216,6 +234,9 @@ export type OAuthClientGroupByOutputType = {
   postLogoutRedirectUris: string[]
   allowedScopes: string[]
   status: $Enums.OAuthClientStatus
+  domainVerificationToken: string | null
+  domainVerifiedAt: Date | null
+  domainVerificationCheckedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: OAuthClientCountAggregateOutputType | null
@@ -256,6 +277,9 @@ export type OAuthClientWhereInput = {
   postLogoutRedirectUris?: Prisma.StringNullableListFilter<"OAuthClient">
   allowedScopes?: Prisma.StringNullableListFilter<"OAuthClient">
   status?: Prisma.EnumOAuthClientStatusFilter<"OAuthClient"> | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.StringNullableFilter<"OAuthClient"> | string | null
+  domainVerifiedAt?: Prisma.DateTimeNullableFilter<"OAuthClient"> | Date | string | null
+  domainVerificationCheckedAt?: Prisma.DateTimeNullableFilter<"OAuthClient"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"OAuthClient"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"OAuthClient"> | Date | string
   userAccess?: Prisma.UserAppAccessListRelationFilter
@@ -281,6 +305,9 @@ export type OAuthClientOrderByWithRelationInput = {
   postLogoutRedirectUris?: Prisma.SortOrder
   allowedScopes?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  domainVerificationToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  domainVerifiedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  domainVerificationCheckedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   userAccess?: Prisma.UserAppAccessOrderByRelationAggregateInput
@@ -309,6 +336,9 @@ export type OAuthClientWhereUniqueInput = Prisma.AtLeast<{
   postLogoutRedirectUris?: Prisma.StringNullableListFilter<"OAuthClient">
   allowedScopes?: Prisma.StringNullableListFilter<"OAuthClient">
   status?: Prisma.EnumOAuthClientStatusFilter<"OAuthClient"> | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.StringNullableFilter<"OAuthClient"> | string | null
+  domainVerifiedAt?: Prisma.DateTimeNullableFilter<"OAuthClient"> | Date | string | null
+  domainVerificationCheckedAt?: Prisma.DateTimeNullableFilter<"OAuthClient"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"OAuthClient"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"OAuthClient"> | Date | string
   userAccess?: Prisma.UserAppAccessListRelationFilter
@@ -334,6 +364,9 @@ export type OAuthClientOrderByWithAggregationInput = {
   postLogoutRedirectUris?: Prisma.SortOrder
   allowedScopes?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  domainVerificationToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  domainVerifiedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  domainVerificationCheckedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.OAuthClientCountOrderByAggregateInput
@@ -359,6 +392,9 @@ export type OAuthClientScalarWhereWithAggregatesInput = {
   postLogoutRedirectUris?: Prisma.StringNullableListFilter<"OAuthClient">
   allowedScopes?: Prisma.StringNullableListFilter<"OAuthClient">
   status?: Prisma.EnumOAuthClientStatusWithAggregatesFilter<"OAuthClient"> | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.StringNullableWithAggregatesFilter<"OAuthClient"> | string | null
+  domainVerifiedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"OAuthClient"> | Date | string | null
+  domainVerificationCheckedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"OAuthClient"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"OAuthClient"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"OAuthClient"> | Date | string
 }
@@ -378,6 +414,9 @@ export type OAuthClientCreateInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
@@ -403,6 +442,9 @@ export type OAuthClientUncheckedCreateInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
@@ -428,6 +470,9 @@ export type OAuthClientUpdateInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
@@ -453,6 +498,9 @@ export type OAuthClientUncheckedUpdateInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
@@ -478,6 +526,9 @@ export type OAuthClientCreateManyInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -497,6 +548,9 @@ export type OAuthClientUpdateManyMutationInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -516,6 +570,9 @@ export type OAuthClientUncheckedUpdateManyInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -535,6 +592,9 @@ export type OAuthClientCountOrderByAggregateInput = {
   postLogoutRedirectUris?: Prisma.SortOrder
   allowedScopes?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  domainVerificationToken?: Prisma.SortOrder
+  domainVerifiedAt?: Prisma.SortOrder
+  domainVerificationCheckedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -551,6 +611,9 @@ export type OAuthClientMaxOrderByAggregateInput = {
   isFirstParty?: Prisma.SortOrder
   requirePkce?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  domainVerificationToken?: Prisma.SortOrder
+  domainVerifiedAt?: Prisma.SortOrder
+  domainVerificationCheckedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -567,6 +630,9 @@ export type OAuthClientMinOrderByAggregateInput = {
   isFirstParty?: Prisma.SortOrder
   requirePkce?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  domainVerificationToken?: Prisma.SortOrder
+  domainVerifiedAt?: Prisma.SortOrder
+  domainVerificationCheckedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -717,6 +783,9 @@ export type OAuthClientCreateWithoutUserAccessInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userConsents?: Prisma.UserConsentCreateNestedManyWithoutClientInput
@@ -741,6 +810,9 @@ export type OAuthClientUncheckedCreateWithoutUserAccessInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userConsents?: Prisma.UserConsentUncheckedCreateNestedManyWithoutClientInput
@@ -781,6 +853,9 @@ export type OAuthClientUpdateWithoutUserAccessInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userConsents?: Prisma.UserConsentUpdateManyWithoutClientNestedInput
@@ -805,6 +880,9 @@ export type OAuthClientUncheckedUpdateWithoutUserAccessInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userConsents?: Prisma.UserConsentUncheckedUpdateManyWithoutClientNestedInput
@@ -829,6 +907,9 @@ export type OAuthClientCreateWithoutUserConsentsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
@@ -853,6 +934,9 @@ export type OAuthClientUncheckedCreateWithoutUserConsentsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
@@ -893,6 +977,9 @@ export type OAuthClientUpdateWithoutUserConsentsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
@@ -917,6 +1004,9 @@ export type OAuthClientUncheckedUpdateWithoutUserConsentsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
@@ -941,6 +1031,9 @@ export type OAuthClientCreateWithoutAuthorizationCodesInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
@@ -965,6 +1058,9 @@ export type OAuthClientUncheckedCreateWithoutAuthorizationCodesInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
@@ -1005,6 +1101,9 @@ export type OAuthClientUpdateWithoutAuthorizationCodesInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
@@ -1029,6 +1128,9 @@ export type OAuthClientUncheckedUpdateWithoutAuthorizationCodesInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
@@ -1053,6 +1155,9 @@ export type OAuthClientCreateWithoutRefreshTokensInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
@@ -1077,6 +1182,9 @@ export type OAuthClientUncheckedCreateWithoutRefreshTokensInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
@@ -1117,6 +1225,9 @@ export type OAuthClientUpdateWithoutRefreshTokensInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
@@ -1141,6 +1252,9 @@ export type OAuthClientUncheckedUpdateWithoutRefreshTokensInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
@@ -1165,6 +1279,9 @@ export type OAuthClientCreateWithoutLoginHistoryInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
@@ -1189,6 +1306,9 @@ export type OAuthClientUncheckedCreateWithoutLoginHistoryInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
@@ -1229,6 +1349,9 @@ export type OAuthClientUpdateWithoutLoginHistoryInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
@@ -1253,6 +1376,9 @@ export type OAuthClientUncheckedUpdateWithoutLoginHistoryInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
@@ -1277,6 +1403,9 @@ export type OAuthClientCreateWithoutCredentialsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessCreateNestedManyWithoutClientInput
@@ -1301,6 +1430,9 @@ export type OAuthClientUncheckedCreateWithoutCredentialsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientCreatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientCreateallowedScopesInput | string[]
   status?: $Enums.OAuthClientStatus
+  domainVerificationToken?: string | null
+  domainVerifiedAt?: Date | string | null
+  domainVerificationCheckedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   userAccess?: Prisma.UserAppAccessUncheckedCreateNestedManyWithoutClientInput
@@ -1341,6 +1473,9 @@ export type OAuthClientUpdateWithoutCredentialsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUpdateManyWithoutClientNestedInput
@@ -1365,6 +1500,9 @@ export type OAuthClientUncheckedUpdateWithoutCredentialsInput = {
   postLogoutRedirectUris?: Prisma.OAuthClientUpdatepostLogoutRedirectUrisInput | string[]
   allowedScopes?: Prisma.OAuthClientUpdateallowedScopesInput | string[]
   status?: Prisma.EnumOAuthClientStatusFieldUpdateOperationsInput | $Enums.OAuthClientStatus
+  domainVerificationToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  domainVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  domainVerificationCheckedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userAccess?: Prisma.UserAppAccessUncheckedUpdateManyWithoutClientNestedInput
@@ -1465,6 +1603,9 @@ export type OAuthClientSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   postLogoutRedirectUris?: boolean
   allowedScopes?: boolean
   status?: boolean
+  domainVerificationToken?: boolean
+  domainVerifiedAt?: boolean
+  domainVerificationCheckedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   userAccess?: boolean | Prisma.OAuthClient$userAccessArgs<ExtArgs>
@@ -1491,6 +1632,9 @@ export type OAuthClientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   postLogoutRedirectUris?: boolean
   allowedScopes?: boolean
   status?: boolean
+  domainVerificationToken?: boolean
+  domainVerifiedAt?: boolean
+  domainVerificationCheckedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["oAuthClient"]>
@@ -1510,6 +1654,9 @@ export type OAuthClientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   postLogoutRedirectUris?: boolean
   allowedScopes?: boolean
   status?: boolean
+  domainVerificationToken?: boolean
+  domainVerifiedAt?: boolean
+  domainVerificationCheckedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["oAuthClient"]>
@@ -1529,11 +1676,14 @@ export type OAuthClientSelectScalar = {
   postLogoutRedirectUris?: boolean
   allowedScopes?: boolean
   status?: boolean
+  domainVerificationToken?: boolean
+  domainVerifiedAt?: boolean
+  domainVerificationCheckedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type OAuthClientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "clientId" | "clientType" | "clientSecretHash" | "name" | "domain" | "href" | "description" | "isFirstParty" | "requirePkce" | "redirectUris" | "postLogoutRedirectUris" | "allowedScopes" | "status" | "createdAt" | "updatedAt", ExtArgs["result"]["oAuthClient"]>
+export type OAuthClientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "clientId" | "clientType" | "clientSecretHash" | "name" | "domain" | "href" | "description" | "isFirstParty" | "requirePkce" | "redirectUris" | "postLogoutRedirectUris" | "allowedScopes" | "status" | "domainVerificationToken" | "domainVerifiedAt" | "domainVerificationCheckedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["oAuthClient"]>
 export type OAuthClientInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   userAccess?: boolean | Prisma.OAuthClient$userAccessArgs<ExtArgs>
   userConsents?: boolean | Prisma.OAuthClient$userConsentsArgs<ExtArgs>
@@ -1571,6 +1721,9 @@ export type $OAuthClientPayload<ExtArgs extends runtime.Types.Extensions.Interna
     postLogoutRedirectUris: string[]
     allowedScopes: string[]
     status: $Enums.OAuthClientStatus
+    domainVerificationToken: string | null
+    domainVerifiedAt: Date | null
+    domainVerificationCheckedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["oAuthClient"]>
@@ -2016,6 +2169,9 @@ export interface OAuthClientFieldRefs {
   readonly postLogoutRedirectUris: Prisma.FieldRef<"OAuthClient", 'String[]'>
   readonly allowedScopes: Prisma.FieldRef<"OAuthClient", 'String[]'>
   readonly status: Prisma.FieldRef<"OAuthClient", 'OAuthClientStatus'>
+  readonly domainVerificationToken: Prisma.FieldRef<"OAuthClient", 'String'>
+  readonly domainVerifiedAt: Prisma.FieldRef<"OAuthClient", 'DateTime'>
+  readonly domainVerificationCheckedAt: Prisma.FieldRef<"OAuthClient", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"OAuthClient", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"OAuthClient", 'DateTime'>
 }

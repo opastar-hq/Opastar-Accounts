@@ -5,14 +5,17 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Download,
   Eye,
   EyeOff,
   FileText,
+  Globe,
   History,
   KeyRound,
   Plus,
   RefreshCw,
   Settings,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { DeveloperLayout } from '../../layouts/DeveloperLayout';
@@ -25,12 +28,25 @@ import { Input } from '../../design/components/Input';
 import { ListRow } from '../../design/components/ListRow';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
+import { ReauthModal } from '../../design/components/ReauthModal';
 import { DeleteAppModal } from './DeleteAppModal';
 import {
   developerClient,
+  DeveloperApiError,
   type DeveloperAppDetail,
   type DeveloperAuditItem,
 } from '../../services/developerClient';
+import {
+  APP_FIELD_LIMITS,
+  validateAppDescription,
+  validateAppName,
+  validateHomepageUrl,
+  validatePrimaryDomain,
+  validateUriList,
+  type UpdateAppFieldErrors,
+} from '../../lib/developerAppValidation';
+
+const ALLOW_LOCALHOST = import.meta.env.DEV;
 
 export function DeveloperAppDetailPage() {
   const { clientId } = useParams<{ clientId: string }>();
@@ -52,7 +68,21 @@ export function DeveloperAppDetailPage() {
   const [redirectUrisRaw, setRedirectUrisRaw] = useState('');
   const [postLogoutUrisRaw, setPostLogoutUrisRaw] = useState('');
   const [allowedScopes, setAllowedScopes] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<UpdateAppFieldErrors>({});
   const [savingConfig, setSavingConfig] = useState(false);
+
+  // Pending sensitive action for ReauthModal
+  const [pendingReauthAction, setPendingReauthAction] = useState<
+    null | 'save' | 'generate' | 'revoke' | 'decommission' | 'verify-domain' | 'rotate-domain-token'
+  >(null);
+
+  // Domain Verification states
+  const [verifyingDomain, setVerifyingDomain] = useState(false);
+  const [domainVerifyError, setDomainVerifyError] = useState<string | null>(null);
+  const [tokenCopied, setTokenCopied] = useState(false);
+  const [urlCopied, setUrlCopied] = useState(false);
+  const [isRotateTokenModalOpen, setIsRotateTokenModalOpen] = useState(false);
+  const [rotatingToken, setRotatingToken] = useState(false);
 
   // New Secret Modal
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -132,42 +162,177 @@ export function DeveloperAppDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, clientId]);
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const setFieldError = (field: keyof UpdateAppFieldErrors, message?: string) => {
+    setFieldErrors((prev) => {
+      if (!message && !prev[field]) return prev;
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  const validateSingleField = (field: keyof UpdateAppFieldErrors, overrideValue?: string) => {
+    const domainRes = validatePrimaryDomain(
+      field === 'domain' ? (overrideValue ?? domain) : domain,
+      ALLOW_LOCALHOST
+    );
+    const validDomain = domainRes.valid ? domainRes.value : undefined;
+
+    switch (field) {
+      case 'name': {
+        const res = validateAppName(overrideValue ?? name);
+        setFieldError('name', res.valid ? undefined : res.error);
+        break;
+      }
+      case 'domain': {
+        setFieldError('domain', domainRes.valid ? undefined : domainRes.error);
+        if (href.trim()) {
+          const hrefRes = validateHomepageUrl(href, ALLOW_LOCALHOST, validDomain);
+          setFieldError('href', hrefRes.valid ? undefined : hrefRes.error);
+        }
+        if (redirectUrisRaw.trim()) {
+          const rRes = validateUriList(redirectUrisRaw, {
+            label: 'Redirect URI',
+            required: true,
+            maxCount: APP_FIELD_LIMITS.maxRedirectUris,
+            allowLocalhost: ALLOW_LOCALHOST,
+            primaryDomain: validDomain,
+          });
+          setFieldError('redirectUris', rRes.valid ? undefined : rRes.error);
+        }
+        if (postLogoutUrisRaw.trim()) {
+          const pRes = validateUriList(postLogoutUrisRaw, {
+            label: 'Post-logout redirect URI',
+            required: false,
+            maxCount: APP_FIELD_LIMITS.maxPostLogoutRedirectUris,
+            allowLocalhost: ALLOW_LOCALHOST,
+            primaryDomain: validDomain,
+          });
+          setFieldError('postLogoutRedirectUris', pRes.valid ? undefined : pRes.error);
+        }
+        break;
+      }
+      case 'href': {
+        const res = validateHomepageUrl(overrideValue ?? href, ALLOW_LOCALHOST, validDomain);
+        setFieldError('href', res.valid ? undefined : res.error);
+        break;
+      }
+      case 'description': {
+        const res = validateAppDescription(overrideValue ?? description);
+        setFieldError('description', res.valid ? undefined : res.error);
+        break;
+      }
+      case 'redirectUris': {
+        const res = validateUriList(overrideValue ?? redirectUrisRaw, {
+          label: 'Redirect URI',
+          required: true,
+          maxCount: APP_FIELD_LIMITS.maxRedirectUris,
+          allowLocalhost: ALLOW_LOCALHOST,
+          primaryDomain: validDomain,
+        });
+        setFieldError('redirectUris', res.valid ? undefined : res.error);
+        break;
+      }
+      case 'postLogoutRedirectUris': {
+        const res = validateUriList(overrideValue ?? postLogoutUrisRaw, {
+          label: 'Post-logout redirect URI',
+          required: false,
+          maxCount: APP_FIELD_LIMITS.maxPostLogoutRedirectUris,
+          allowLocalhost: ALLOW_LOCALHOST,
+          primaryDomain: validDomain,
+        });
+        setFieldError('postLogoutRedirectUris', res.valid ? undefined : res.error);
+        break;
+      }
+      default:
+        break;
+    }
+  };
+
+  const executeSaveConfig = async () => {
     if (!clientId) return;
+    setError(null);
+
+    const errors: UpdateAppFieldErrors = {};
+    const nameRes = validateAppName(name);
+    if (!nameRes.valid) errors.name = nameRes.error;
+
+    const domainRes = validatePrimaryDomain(domain, ALLOW_LOCALHOST);
+    if (!domainRes.valid) errors.domain = domainRes.error;
+
+    const validDomain = domainRes.valid ? domainRes.value : undefined;
+    const hrefRes = validateHomepageUrl(href, ALLOW_LOCALHOST, validDomain);
+    if (!hrefRes.valid) errors.href = hrefRes.error;
+
+    const descRes = validateAppDescription(description);
+    if (!descRes.valid) errors.description = descRes.error;
+
+    const redirectRes = validateUriList(redirectUrisRaw, {
+      label: 'Redirect URI',
+      required: true,
+      maxCount: APP_FIELD_LIMITS.maxRedirectUris,
+      allowLocalhost: ALLOW_LOCALHOST,
+      primaryDomain: validDomain,
+    });
+    if (!redirectRes.valid) errors.redirectUris = redirectRes.error;
+
+    const postLogoutRes = validateUriList(postLogoutUrisRaw, {
+      label: 'Post-logout redirect URI',
+      required: false,
+      maxCount: APP_FIELD_LIMITS.maxPostLogoutRedirectUris,
+      allowLocalhost: ALLOW_LOCALHOST,
+      primaryDomain: validDomain,
+    });
+    if (!postLogoutRes.valid) errors.postLogoutRedirectUris = postLogoutRes.error;
+
+    if (
+      Object.keys(errors).length > 0 ||
+      !nameRes.valid ||
+      !domainRes.valid ||
+      !hrefRes.valid ||
+      !descRes.valid ||
+      !redirectRes.valid ||
+      !postLogoutRes.valid
+    ) {
+      setFieldErrors(errors);
+      setError('Please fix the highlighted fields below before saving.');
+      return;
+    }
+
+    setFieldErrors({});
+
     try {
       setSavingConfig(true);
-      setError(null);
-
-      const redirectUris = redirectUrisRaw
-        .split('\n')
-        .map((u) => u.trim())
-        .filter(Boolean);
-
-      const postLogoutRedirectUris = postLogoutUrisRaw
-        .split('\n')
-        .map((u) => u.trim())
-        .filter(Boolean);
-
       const updated = await developerClient.updateApp(clientId, {
-        name,
-        domain,
-        href,
-        description,
+        name: nameRes.value,
+        domain: domainRes.value,
+        href: hrefRes.value,
+        description: descRes.value,
         status,
         requirePkce: app?.clientType === 'public' ? true : requirePkce,
-        redirectUris,
-        postLogoutRedirectUris,
+        redirectUris: redirectRes.value,
+        postLogoutRedirectUris: postLogoutRes.value,
         allowedScopes,
       });
 
       setApp(updated);
+      setDomainVerifyError(null);
       showToast('Application configuration updated.', 'success');
     } catch (err) {
+      if (err instanceof DeveloperApiError && err.code === 'REAUTH_REQUIRED') {
+        setPendingReauthAction('save');
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to update application.');
     } finally {
       setSavingConfig(false);
     }
+  };
+
+  const handleSaveConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    void executeSaveConfig();
   };
 
   const handleGenerateSecret = async () => {
@@ -197,6 +362,10 @@ export function DeveloperAppDetailPage() {
       showToast('Client secret generated.', 'success');
       await loadApp();
     } catch (err) {
+      if (err instanceof DeveloperApiError && err.code === 'REAUTH_REQUIRED') {
+        setPendingReauthAction('generate');
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to generate credential.');
     } finally {
       setGeneratingSecret(false);
@@ -217,6 +386,10 @@ export function DeveloperAppDetailPage() {
       setRevokeReason('');
       await loadApp();
     } catch (err) {
+      if (err instanceof DeveloperApiError && err.code === 'REAUTH_REQUIRED') {
+        setPendingReauthAction('revoke');
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to revoke credential.');
     } finally {
       setRevoking(false);
@@ -233,6 +406,10 @@ export function DeveloperAppDetailPage() {
       showToast('Legacy client secret decommissioned.', 'info');
       await loadApp();
     } catch (err) {
+      if (err instanceof DeveloperApiError && err.code === 'REAUTH_REQUIRED') {
+        setPendingReauthAction('decommission');
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to decommission legacy secret.');
     } finally {
       setDecommissioning(false);
@@ -244,6 +421,90 @@ export function DeveloperAppDetailPage() {
     setSecretCopied(true);
     showToast('Client secret copied to clipboard.', 'success');
     window.setTimeout(() => setSecretCopied(false), 3000);
+  };
+
+  const handleCopyVerificationToken = async () => {
+    if (!app) return;
+    await navigator.clipboard?.writeText(app.domainVerificationToken);
+    setTokenCopied(true);
+    showToast('Verification token copied to clipboard.', 'success');
+    window.setTimeout(() => setTokenCopied(false), 3000);
+  };
+
+  const handleCopyVerificationUrl = async () => {
+    if (!app) return;
+    await navigator.clipboard?.writeText(app.domainVerificationUrl);
+    setUrlCopied(true);
+    showToast('Verification URL copied to clipboard.', 'success');
+    window.setTimeout(() => setUrlCopied(false), 3000);
+  };
+
+  const handleDownloadVerificationFile = () => {
+    if (!app) return;
+    const blob = new Blob([`${app.domainVerificationToken}\n`], {
+      type: 'text/plain;charset=utf-8',
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = app.domainVerificationFileName || 'opastar-domain-verification.txt';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+    showToast(`Downloaded ${link.download}`, 'success');
+  };
+
+  const handleVerifyDomain = async () => {
+    if (!clientId) return;
+    try {
+      setVerifyingDomain(true);
+      setDomainVerifyError(null);
+      setError(null);
+      const result = await developerClient.verifyDomain(clientId);
+      setApp(result.app);
+      if (result.verified) {
+        showToast(`Verified ownership of ${result.domain}.`, 'success');
+      } else {
+        setDomainVerifyError(
+          result.reason || 'Could not verify domain ownership using the .well-known file.'
+        );
+      }
+    } catch (err) {
+      if (err instanceof DeveloperApiError && err.code === 'REAUTH_REQUIRED') {
+        setPendingReauthAction('verify-domain');
+        return;
+      }
+      setDomainVerifyError(
+        err instanceof Error ? err.message : 'Failed to run domain verification check.'
+      );
+    } finally {
+      setVerifyingDomain(false);
+    }
+  };
+
+  const handleRotateDomainTokenConfirm = async () => {
+    if (!clientId) return;
+    try {
+      setRotatingToken(true);
+      setDomainVerifyError(null);
+      setError(null);
+      const updated = await developerClient.rotateDomainToken(clientId);
+      setApp(updated);
+      setIsRotateTokenModalOpen(false);
+      showToast('Generated a new domain verification token.', 'info');
+    } catch (err) {
+      if (err instanceof DeveloperApiError && err.code === 'REAUTH_REQUIRED') {
+        setIsRotateTokenModalOpen(false);
+        setPendingReauthAction('rotate-domain-token');
+        return;
+      }
+      setError(
+        err instanceof Error ? err.message : 'Failed to regenerate domain verification token.'
+      );
+    } finally {
+      setRotatingToken(false);
+    }
   };
 
   if (loading && !app) {
@@ -362,53 +623,105 @@ export function DeveloperAppDetailPage() {
       {/* TAB 1: Configuration Form + Danger Zone */}
       {activeTab === 'config' && (
         <div className="flex flex-col gap-6">
-          <form onSubmit={handleSaveConfig} className="flex flex-col gap-6">
+          <form onSubmit={handleSaveConfig} noValidate className="flex flex-col gap-6">
             <Card variant="surface" padding="lg" className="flex flex-col gap-5">
-              <h2 className="type-h3 text-[19px]">Application metadata</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="type-h3 text-[19px]">Application metadata</h2>
+                <span style={{ color: 'var(--color-text-secondary)' }} className="text-[12px]">
+                  Fields marked * are required
+                </span>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Application name"
+                  label="Application name *"
                   required
+                  maxLength={APP_FIELD_LIMITS.nameMax}
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setName(next);
+                    if (fieldErrors.name) validateSingleField('name', next);
+                  }}
+                  onBlur={() => validateSingleField('name')}
+                  error={fieldErrors.name}
                 />
 
                 <Input
-                  label="Primary domain"
+                  label="Primary domain *"
                   required
+                  maxLength={APP_FIELD_LIMITS.domainMax}
                   value={domain}
-                  onChange={(e) => setDomain(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value.toLowerCase();
+                    setDomain(next);
+                    if (fieldErrors.domain) validateSingleField('domain', next);
+                  }}
+                  onBlur={() => validateSingleField('domain')}
+                  error={fieldErrors.domain}
+                  helperText="Hostname only (no https:// or /path)."
                 />
               </div>
 
               <Input
                 type="url"
-                label="Homepage URL"
+                label="Homepage URL *"
                 required
+                maxLength={APP_FIELD_LIMITS.hrefMax}
                 value={href}
-                onChange={(e) => setHref(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setHref(next);
+                  if (fieldErrors.href) validateSingleField('href', next);
+                }}
+                onBlur={() => validateSingleField('href')}
+                error={fieldErrors.href}
               />
 
               <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="detail-description"
-                  style={{ color: 'var(--color-text)' }}
-                  className="text-[14px] font-semibold"
-                >
-                  Description
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="detail-description"
+                    style={{ color: 'var(--color-text)' }}
+                    className="text-[14px] font-semibold"
+                  >
+                    Description (optional)
+                  </label>
+                  <span
+                    style={{
+                      color:
+                        description.length > APP_FIELD_LIMITS.descriptionMax
+                          ? 'var(--color-error)'
+                          : 'var(--color-text-secondary)',
+                    }}
+                    className="text-[12px] tabular-nums"
+                  >
+                    {description.length}/{APP_FIELD_LIMITS.descriptionMax}
+                  </span>
+                </div>
                 <textarea
                   id="detail-description"
                   rows={2}
+                  maxLength={APP_FIELD_LIMITS.descriptionMax}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setDescription(next);
+                    if (fieldErrors.description) validateSingleField('description', next);
+                  }}
+                  onBlur={() => validateSingleField('description')}
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     color: 'var(--color-text)',
+                    borderColor: fieldErrors.description ? 'var(--color-error)' : undefined,
                   }}
                   className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 text-[15px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
                 />
+                {fieldErrors.description && (
+                  <p role="alert" style={{ color: 'var(--color-error)' }} className="text-[13px]">
+                    {fieldErrors.description}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -434,7 +747,7 @@ export function DeveloperAppDetailPage() {
                     style={{ color: 'var(--color-text)' }}
                     className="text-[14px] font-semibold"
                   >
-                    Status
+                    Status *
                   </label>
                   <select
                     id="detail-status"
@@ -462,23 +775,35 @@ export function DeveloperAppDetailPage() {
                   style={{ color: 'var(--color-text)' }}
                   className="text-[14px] font-semibold"
                 >
-                  Exact redirect URIs (one per line)
+                  Exact redirect URIs * (one per line)
                 </label>
                 <textarea
                   id="detail-redirect-uris"
                   rows={3}
                   required
                   value={redirectUrisRaw}
-                  onChange={(e) => setRedirectUrisRaw(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setRedirectUrisRaw(next);
+                    if (fieldErrors.redirectUris) validateSingleField('redirectUris', next);
+                  }}
+                  onBlur={() => validateSingleField('redirectUris')}
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     color: 'var(--color-text)',
+                    borderColor: fieldErrors.redirectUris ? 'var(--color-error)' : undefined,
                   }}
                   className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
                 />
-                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px]">
-                  HTTPS enforced. Wildcards and fragments are blocked.
-                </p>
+                {fieldErrors.redirectUris ? (
+                  <p role="alert" style={{ color: 'var(--color-error)' }} className="text-[13px]">
+                    {fieldErrors.redirectUris}
+                  </p>
+                ) : (
+                  <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px]">
+                    Exact HTTPS URLs matching your primary domain. Wildcards and fragments are blocked.
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -493,13 +818,28 @@ export function DeveloperAppDetailPage() {
                   id="detail-post-logout-uris"
                   rows={2}
                   value={postLogoutUrisRaw}
-                  onChange={(e) => setPostLogoutUrisRaw(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setPostLogoutUrisRaw(next);
+                    if (fieldErrors.postLogoutRedirectUris) {
+                      validateSingleField('postLogoutRedirectUris', next);
+                    }
+                  }}
+                  onBlur={() => validateSingleField('postLogoutRedirectUris')}
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     color: 'var(--color-text)',
+                    borderColor: fieldErrors.postLogoutRedirectUris
+                      ? 'var(--color-error)'
+                      : undefined,
                   }}
                   className="opastar-transition w-full rounded-[12px] border border-[var(--color-input-border)] px-3.5 py-2.5 font-mono text-[13px] focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)]"
                 />
+                {fieldErrors.postLogoutRedirectUris && (
+                  <p role="alert" style={{ color: 'var(--color-error)' }} className="text-[13px]">
+                    {fieldErrors.postLogoutRedirectUris}
+                  </p>
+                )}
               </div>
 
               <label className="flex items-start gap-3 cursor-pointer">
@@ -525,6 +865,207 @@ export function DeveloperAppDetailPage() {
               </Button>
             </div>
           </form>
+
+          {/* .well-known Domain Verification Card */}
+          <Card variant="surface" padding="lg" className="flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                <span
+                  style={{
+                    backgroundColor: app.domainVerified
+                      ? 'var(--color-success-tint)'
+                      : 'var(--color-accent-tint)',
+                    color: app.domainVerified ? 'var(--color-success)' : 'var(--color-link)',
+                  }}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px]"
+                >
+                  {app.domainVerified ? (
+                    <ShieldCheck className="h-5 w-5" />
+                  ) : (
+                    <Globe className="h-5 w-5" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="type-h3 text-[19px]">Domain verification (.well-known)</h2>
+                    {app.domainVerified ? (
+                      <Badge variant="success">Verified</Badge>
+                    ) : (
+                      <Badge variant="neutral">Unverified</Badge>
+                    )}
+                  </div>
+                  <p
+                    style={{ color: 'var(--color-text-secondary)' }}
+                    className="text-[14px] leading-[1.5] mt-1 break-words"
+                  >
+                    Prove ownership of <span className="font-semibold">{app.domain}</span> by
+                    hosting a plain-text verification file on your domain. Verification is optional
+                    for testing and displays a verified badge on sign-in prompts.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {domain.trim().toLowerCase() !== app.domain && (
+              <Alert variant="warning" title="Unsaved primary domain change">
+                You edited Primary domain to <span className="font-mono">{domain || '(empty)'}</span>.
+                Save configuration first before verifying{' '}
+                <span className="font-mono">{app.domain}</span> or generating its verification file.
+              </Alert>
+            )}
+
+            {domainVerifyError && (
+              <Alert variant="error" title="Domain verification failed">
+                {domainVerifyError}
+              </Alert>
+            )}
+
+            {app.domainVerified && app.domainVerifiedAt && (
+              <Alert variant="success" title="Domain verified">
+                Verified ownership of <span className="font-mono">{app.domain}</span> on{' '}
+                {new Date(app.domainVerifiedAt).toLocaleString(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
+                .
+              </Alert>
+            )}
+
+            <div
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-card-border)',
+              }}
+              className="rounded-[14px] border p-4 flex flex-col gap-4"
+            >
+              <div className="flex flex-col gap-1.5">
+                <span
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="text-[12px] font-semibold uppercase tracking-[0.04em]"
+                >
+                  1. Upload file to this exact URL
+                </span>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--color-surface)',
+                      borderColor: 'var(--color-card-border)',
+                    }}
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] border font-mono text-[13px] break-all"
+                  >
+                    {app.domainVerificationUrl}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleCopyVerificationUrl}
+                    leftIcon={
+                      urlCopied ? (
+                        <Check style={{ color: 'var(--color-success)' }} className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )
+                    }
+                  >
+                    {urlCopied ? 'Copied' : 'Copy URL'}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="text-[12px] font-semibold uppercase tracking-[0.04em]"
+                >
+                  2. File contents ({app.domainVerificationFileName})
+                </span>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--color-surface)',
+                      borderColor: 'var(--color-card-border)',
+                    }}
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] border font-mono text-[13px] break-all select-all"
+                  >
+                    {app.domainVerificationToken}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleCopyVerificationToken}
+                      leftIcon={
+                        tokenCopied ? (
+                          <Check style={{ color: 'var(--color-success)' }} className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )
+                      }
+                    >
+                      {tokenCopied ? 'Copied' : 'Copy token'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleDownloadVerificationFile}
+                      leftIcon={<Download className="h-3.5 w-3.5" />}
+                    >
+                      Download .txt
+                    </Button>
+                  </div>
+                </div>
+                <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px] mt-0.5">
+                  Serve the file with HTTP 200 and <span className="font-mono">text/plain</span>{' '}
+                  (ensure SPA redirects do not rewrite <span className="font-mono">/.well-known/*</span>{' '}
+                  to HTML).
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div style={{ color: 'var(--color-text-secondary)' }} className="text-[12px]">
+                {app.domainVerificationCheckedAt
+                  ? `Last checked ${new Date(app.domainVerificationCheckedAt).toLocaleString(
+                      undefined,
+                      {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }
+                    )}`
+                  : 'Never checked yet'}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsRotateTokenModalOpen(true)}
+                  loading={rotatingToken}
+                  disabled={verifyingDomain || rotatingToken}
+                >
+                  Regenerate token
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={handleVerifyDomain}
+                  loading={verifyingDomain}
+                  disabled={
+                    verifyingDomain ||
+                    rotatingToken ||
+                    domain.trim().toLowerCase() !== app.domain
+                  }
+                  leftIcon={<ShieldCheck className="h-4 w-4" />}
+                >
+                  {app.domainVerified ? 'Re-verify domain' : 'Verify domain'}
+                </Button>
+              </div>
+            </div>
+          </Card>
 
           {/* Danger Zone Card — matches PrivacyPage delete card */}
           <Card variant="surface" padding="lg">
@@ -955,6 +1496,68 @@ export function DeveloperAppDetailPage() {
         target={isDeleteModalOpen ? app : null}
         onClose={() => setIsDeleteModalOpen(false)}
         onDeleted={() => navigate('/developer/apps', { replace: true })}
+      />
+
+      {/* MODAL 6: Rotate Domain Verification Token Confirmation */}
+      <Modal
+        open={isRotateTokenModalOpen}
+        onClose={() => !rotatingToken && setIsRotateTokenModalOpen(false)}
+        title="Regenerate domain verification token?"
+        description="Issuing a new verification token resets the current verification status."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsRotateTokenModalOpen(false)}
+              disabled={rotatingToken}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleRotateDomainTokenConfirm}
+              loading={rotatingToken}
+            >
+              Regenerate token
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {app.domainVerified ? (
+            <Alert variant="warning" title="Resets verified badge">
+              <span className="font-mono">{app.domain}</span> is currently verified. Generating a
+              new token will mark the domain unverified until you upload the updated{' '}
+              <span className="font-mono">{app.domainVerificationFileName}</span> file and verify
+              again.
+            </Alert>
+          ) : (
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] leading-[1.5]">
+              The previous verification token for <span className="font-mono">{app.domain}</span>{' '}
+              will stop working immediately. You will need to host the newly generated file at{' '}
+              <span className="font-mono">{app.domainVerificationUrl}</span>.
+            </p>
+          )}
+        </div>
+      </Modal>
+
+      <ReauthModal
+        open={Boolean(pendingReauthAction)}
+        onClose={() => setPendingReauthAction(null)}
+        onVerified={() => {
+          const action = pendingReauthAction;
+          setPendingReauthAction(null);
+          if (action === 'save') void executeSaveConfig();
+          else if (action === 'generate') void handleGenerateSecret();
+          else if (action === 'revoke') void handleRevokeConfirm();
+          else if (action === 'decommission') void handleDecommissionConfirm();
+          else if (action === 'verify-domain') void handleVerifyDomain();
+          else if (action === 'rotate-domain-token') void handleRotateDomainTokenConfirm();
+        }}
+        title="Verify password to continue"
+        description="Developer Console changes require recent authentication within the last 15 minutes."
       />
     </DeveloperLayout>
   );

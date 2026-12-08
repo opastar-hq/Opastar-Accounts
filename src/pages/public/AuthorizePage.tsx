@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AppWindow, Check, Info, ShieldAlert } from 'lucide-react';
+import { AppWindow, Check, Info, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
@@ -282,14 +282,22 @@ export function AuthorizePage() {
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-card-border)',
           }}
-          className="flex items-start gap-2.5 rounded-[12px] border px-3.5 py-2.5 text-[12px] leading-[1.45]"
+          className="flex flex-col gap-2 rounded-[12px] border px-3.5 py-2.5 text-[12px] leading-[1.45]"
         >
-          <Info className="h-4 w-4 shrink-0 mt-0.5 text-[var(--color-link)]" />
-          <span style={{ color: 'var(--color-text-secondary)' }}>
-            {context.client.isFirstParty
-              ? copy.firstPartyNote
-              : `${appName} (${context.client.domain}) is registered with Opastar Accounts.`}
-          </span>
+          <div className="flex items-start gap-2.5">
+            <Info className="h-4 w-4 shrink-0 mt-0.5 text-[var(--color-link)]" />
+            <span style={{ color: 'var(--color-text-secondary)' }}>
+              {context.client.isFirstParty
+                ? copy.firstPartyNote
+                : `${appName} (${context.client.domain}) is registered with Opastar Accounts.`}
+            </span>
+          </div>
+          {context.client.domainVerified && (
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--color-success)]">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>Domain ownership verified ({context.client.domain})</span>
+            </div>
+          )}
         </div>
       }
     >

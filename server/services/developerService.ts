@@ -1,7 +1,182 @@
 import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import type { DatabaseService } from './databaseService.ts';
 import { hashPasswordArgon2id, verifyPasswordArgon2id } from './cryptoService.ts';
 import { validateExactRedirectUris } from './oauthClientSeed.ts';
+import {
+  APP_FIELD_LIMITS,
+  validateAllowedScopes,
+  validateAppDescription,
+  validateAppName,
+  validateAppStatus,
+  validateClientId,
+  validateClientType,
+  validateHomepageUrl,
+  validatePrimaryDomain,
+  validateUriList,
+} from '../../src/lib/developerAppValidation.ts';
+
+export const DOMAIN_VERIFICATION_FILE_NAME = 'opastar-domain-verification.txt';
+const DOMAIN_VERIFICATION_MAX_BYTES = 8192;
+const DOMAIN_VERIFICATION_TIMEOUT_MS = 8000;
+
+export interface DomainVerificationFetchResult {
+  status: number;
+  contentType: string | null;
+  bodyText: string;
+}
+
+export type DomainVerificationFetcher = (url: string) => Promise<DomainVerificationFetchResult>;
+
+export function generateDomainVerificationToken(): string {
+  return `opastar-domain-verification=${crypto.randomBytes(24).toString('hex')}`;
+}
+
+export function buildDomainVerificationUrl(domain: string, allowLocalHttp = false): string {
+  const cleanDomain = domain.trim().toLowerCase();
+  const isLocal = allowLocalHttp && (cleanDomain === 'localhost' || cleanDomain === '127.0.0.1');
+  return `${isLocal ? 'http' : 'https'}://${cleanDomain}/.well-known/${DOMAIN_VERIFICATION_FILE_NAME}`;
+}
+
+function isPrivateIpv4Tuple(a: number, b: number, c: number): boolean {
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 0 && c === 0) return true; // 192.0.0.0/24
+  if (a === 192 && b === 0 && c === 2) return true; // 192.0.2.0/24 (TEST-NET-1)
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15
+  if (a >= 224) return true; // Multicast & reserved
+  return false;
+}
+
+export function isPrivateOrReservedIp(ip: string): boolean {
+  const cleaned = ip.trim().toLowerCase().split('%')[0];
+  const version = net.isIP(cleaned);
+  if (!version) return true;
+
+  if (version === 4) {
+    const parts = cleaned.split('.').map((n) => Number.parseInt(n, 10));
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+      return true;
+    }
+    return isPrivateIpv4Tuple(parts[0], parts[1], parts[2]);
+  }
+
+  // Handle IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or ::ffff:7f00:1)
+  if (cleaned.startsWith('::ffff:')) {
+    const tail = cleaned.slice('::ffff:'.length);
+    if (net.isIPv4(tail)) {
+      return isPrivateOrReservedIp(tail);
+    }
+    const hexGroups = tail.split(':');
+    if (hexGroups.length === 2) {
+      const hi = Number.parseInt(hexGroups[0], 16);
+      const lo = Number.parseInt(hexGroups[1], 16);
+      if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+        const a = (hi >> 8) & 0xff;
+        const b = hi & 0xff;
+        const c = (lo >> 8) & 0xff;
+        return isPrivateIpv4Tuple(a, b, c);
+      }
+    }
+  }
+
+  if (cleaned === '::' || cleaned === '::1') return true;
+  if (cleaned.startsWith('fc') || cleaned.startsWith('fd')) return true; // ULA fc00::/7
+  if (/^fe[89ab][0-9a-f]:/i.test(cleaned)) return true; // Link-local fe80::/10
+  if (cleaned.startsWith('ff')) return true; // Multicast ff00::/8
+  return false;
+}
+
+function matchesDomainVerificationToken(bodyText: string, expectedToken: string): boolean {
+  const expectedBuf = Buffer.from(expectedToken, 'utf8');
+  const lines = bodyText.replace(/\r\n/g, '\n').split('\n');
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const lineBuf = Buffer.from(line, 'utf8');
+    if (lineBuf.length === expectedBuf.length && crypto.timingSafeEqual(lineBuf, expectedBuf)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function defaultDomainVerificationFetcher(
+  url: string,
+  allowLocalhost: boolean
+): Promise<DomainVerificationFetchResult> {
+  const parsed = new URL(url);
+  const isLocalHost =
+    allowLocalhost && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+
+  if (!isLocalHost) {
+    let records: Array<{ address: string; family: number }>;
+    try {
+      records = await dns.lookup(parsed.hostname, { all: true });
+    } catch {
+      throw new DeveloperServiceError(
+        400,
+        'DNS_LOOKUP_FAILED',
+        `DNS lookup failed for ${parsed.hostname}. Verify your domain's DNS records point to a public server.`
+      );
+    }
+    if (records.length === 0) {
+      throw new DeveloperServiceError(
+        400,
+        'DNS_LOOKUP_FAILED',
+        `No public DNS records were found for ${parsed.hostname}.`
+      );
+    }
+    if (records.some((r) => isPrivateOrReservedIp(r.address))) {
+      throw new DeveloperServiceError(
+        400,
+        'UNSAFE_DOMAIN_TARGET',
+        `Domain ${parsed.hostname} resolves to a private or reserved IP address and cannot be verified.`
+      );
+    }
+  }
+
+  const response = await fetch(url, {
+    method: 'GET',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(DOMAIN_VERIFICATION_TIMEOUT_MS),
+    headers: {
+      Accept: 'text/plain',
+      'User-Agent': 'Opastar-Domain-Verifier/1.0',
+    },
+  });
+
+  const contentType = response.headers.get('content-type');
+  const contentLength = Number.parseInt(response.headers.get('content-length') || '', 10);
+  if (!Number.isNaN(contentLength) && contentLength > DOMAIN_VERIFICATION_MAX_BYTES) {
+    throw new DeveloperServiceError(
+      400,
+      'VERIFICATION_FILE_TOO_LARGE',
+      `Verification file exceeds ${DOMAIN_VERIFICATION_MAX_BYTES} bytes.`
+    );
+  }
+
+  const bodyText = (await response.text()).slice(0, DOMAIN_VERIFICATION_MAX_BYTES + 1);
+  if (bodyText.length > DOMAIN_VERIFICATION_MAX_BYTES) {
+    throw new DeveloperServiceError(
+      400,
+      'VERIFICATION_FILE_TOO_LARGE',
+      `Verification file exceeds ${DOMAIN_VERIFICATION_MAX_BYTES} bytes.`
+    );
+  }
+
+  return {
+    status: response.status,
+    contentType,
+    bodyText,
+  };
+}
 
 export class DeveloperServiceError extends Error {
   constructor(
@@ -47,34 +222,28 @@ export interface AuditContext {
   userAgent?: string;
 }
 
-export function validatePostLogoutRedirectUris(uris: readonly string[], allowLocalhost = false): void {
-  for (const raw of uris) {
-    if (raw.includes('*')) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', `Wildcard post-logout redirect URIs are forbidden: ${raw}`);
-    }
-    let parsed: URL;
-    try {
-      parsed = new URL(raw);
-    } catch {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', `Malformed post-logout redirect URI: ${raw}`);
-    }
-    if (parsed.hash) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', `Post-logout redirect URI must not contain URL fragments: ${raw}`);
-    }
-    const isLocalHttp =
-      allowLocalhost &&
-      parsed.protocol === 'http:' &&
-      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
-    if (parsed.protocol !== 'https:' && !isLocalHttp) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', `Post-logout redirect URI must use HTTPS: ${raw}`);
-    }
+export function validatePostLogoutRedirectUris(
+  uris: readonly string[],
+  allowLocalhost = false,
+  primaryDomain?: string
+): void {
+  const result = validateUriList(uris, {
+    label: 'Post-logout redirect URI',
+    required: false,
+    maxCount: APP_FIELD_LIMITS.maxPostLogoutRedirectUris,
+    allowLocalhost,
+    primaryDomain,
+  });
+  if (!result.valid) {
+    throw new DeveloperServiceError(400, 'INVALID_INPUT', result.error);
   }
 }
 
 export class DeveloperService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly isDev = process.env.NODE_ENV !== 'production'
+    private readonly isDev = process.env.NODE_ENV !== 'production',
+    private readonly domainFetcher?: DomainVerificationFetcher
   ) {}
 
   private ensureDb(): void {
@@ -234,6 +403,7 @@ export class DeveloperService {
         allowedScopes: true,
         status: true,
         clientSecretHash: true,
+        domainVerifiedAt: true,
         createdAt: true,
         updatedAt: true,
         credentials: {
@@ -268,6 +438,8 @@ export class DeveloperService {
         allowedScopes: app.allowedScopes,
         status: app.status,
         hasLegacySecret: Boolean(app.clientSecretHash),
+        domainVerified: Boolean(app.domainVerifiedAt),
+        domainVerifiedAt: app.domainVerifiedAt ? app.domainVerifiedAt.toISOString() : null,
         activeCredentialsCount: activeCredentials.length,
         totalCredentialsCount: app.credentials.length,
         createdAt: app.createdAt.toISOString(),
@@ -302,6 +474,15 @@ export class DeveloperService {
       throw new DeveloperServiceError(404, 'APP_NOT_FOUND', `Application "${clientId}" not found.`);
     }
 
+    let verificationToken = app.domainVerificationToken || '';
+    if (!verificationToken) {
+      verificationToken = generateDomainVerificationToken();
+      await prisma.oAuthClient.update({
+        where: { id: app.id },
+        data: { domainVerificationToken: verificationToken },
+      });
+    }
+
     return {
       id: app.id,
       clientId: app.clientId,
@@ -317,6 +498,14 @@ export class DeveloperService {
       allowedScopes: app.allowedScopes,
       status: app.status,
       hasLegacySecret: Boolean(app.clientSecretHash),
+      domainVerificationToken: verificationToken,
+      domainVerificationFileName: DOMAIN_VERIFICATION_FILE_NAME,
+      domainVerificationUrl: buildDomainVerificationUrl(app.domain, this.isDev),
+      domainVerified: Boolean(app.domainVerifiedAt),
+      domainVerifiedAt: app.domainVerifiedAt ? app.domainVerifiedAt.toISOString() : null,
+      domainVerificationCheckedAt: app.domainVerificationCheckedAt
+        ? app.domainVerificationCheckedAt.toISOString()
+        : null,
       credentials: app.credentials.map((c) => ({
         id: c.id,
         keyId: c.keyId,
@@ -337,29 +526,79 @@ export class DeveloperService {
     this.ensureDb();
     const prisma = this.databaseService.getClient();
 
-    const cleanClientId = input.clientId.trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]$/.test(cleanClientId)) {
+    const clientIdRes = validateClientId(input?.clientId);
+    if (!clientIdRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', clientIdRes.error);
+    }
+    const cleanClientId = clientIdRes.value;
+
+    const nameRes = validateAppName(input?.name);
+    if (!nameRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', nameRes.error);
+    }
+    const cleanName = nameRes.value;
+
+    const domainRes = validatePrimaryDomain(input?.domain, this.isDev);
+    if (!domainRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', domainRes.error);
+    }
+    const cleanDomain = domainRes.value;
+
+    const hrefRes = validateHomepageUrl(input?.href, this.isDev, cleanDomain);
+    if (!hrefRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', hrefRes.error);
+    }
+    const cleanHref = hrefRes.value;
+
+    const descRes = validateAppDescription(input?.description);
+    if (!descRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', descRes.error);
+    }
+    const cleanDescription = descRes.value;
+
+    const clientTypeRes = validateClientType(input?.clientType);
+    if (!clientTypeRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', clientTypeRes.error);
+    }
+    const clientType = clientTypeRes.value;
+
+    const statusRes = validateAppStatus(input?.status ?? 'active', false);
+    if (!statusRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', statusRes.error);
+    }
+    const status = statusRes.value;
+
+    const scopesRes = validateAllowedScopes(input?.allowedScopes, { defaultIfUndefined: true });
+    if (!scopesRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', scopesRes.error);
+    }
+    const allowedScopes = scopesRes.value;
+
+    if (!Array.isArray(input?.redirectUris) || !input.redirectUris.every((u) => typeof u === 'string')) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Redirect URIs must be an array of URLs.');
+    }
+    const redirectUris = Array.from(new Set(input.redirectUris.map((u) => u.trim()).filter(Boolean)));
+    try {
+      validateExactRedirectUris(redirectUris, this.isDev, cleanDomain);
+    } catch (err) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', err instanceof Error ? err.message : 'Invalid redirect URIs.');
+    }
+
+    if (
+      input?.postLogoutRedirectUris !== undefined &&
+      (!Array.isArray(input.postLogoutRedirectUris) ||
+        !input.postLogoutRedirectUris.every((u) => typeof u === 'string'))
+    ) {
       throw new DeveloperServiceError(
         400,
         'INVALID_INPUT',
-        'Client ID must be 3-64 characters using only lowercase alphanumeric, hyphens, and underscores.'
+        'Post-logout redirect URIs must be an array of URLs.'
       );
     }
-
-    const cleanName = input.name.trim();
-    if (!cleanName || cleanName.length > 120) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Application name is required (max 120 characters).');
-    }
-
-    const cleanDomain = input.domain.trim().toLowerCase();
-    if (!cleanDomain || cleanDomain.length > 120) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Application domain is required.');
-    }
-
-    const cleanHref = input.href.trim();
-    if (!cleanHref) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Application homepage URL is required.');
-    }
+    const postLogoutUris = Array.from(
+      new Set((input?.postLogoutRedirectUris ?? []).map((u) => u.trim()).filter(Boolean))
+    );
+    validatePostLogoutRedirectUris(postLogoutUris, this.isDev, cleanDomain);
 
     const existing = await prisma.oAuthClient.findUnique({
       where: { clientId: cleanClientId },
@@ -369,28 +608,11 @@ export class DeveloperService {
       throw new DeveloperServiceError(409, 'CLIENT_ID_TAKEN', `Application with Client ID "${cleanClientId}" already exists.`);
     }
 
-    // Validate Redirect URIs
-    const redirectUris = (input.redirectUris ?? []).map((u) => u.trim()).filter(Boolean);
-    try {
-      validateExactRedirectUris(redirectUris, this.isDev);
-    } catch (err) {
-      throw new DeveloperServiceError(400, 'INVALID_INPUT', err instanceof Error ? err.message : 'Invalid redirect URIs.');
-    }
-
-    // Validate Post-logout Redirect URIs
-    const postLogoutUris = (input.postLogoutRedirectUris ?? []).map((u) => u.trim()).filter(Boolean);
-    validatePostLogoutRedirectUris(postLogoutUris, this.isDev);
-
-    const clientType = input.clientType === 'public' ? 'public' : 'confidential';
     // Public clients MUST require PKCE
     const requirePkce = clientType === 'public' ? true : (input.requirePkce ?? true);
-
-    const allowedScopes = input.allowedScopes && input.allowedScopes.length > 0
-      ? Array.from(new Set(input.allowedScopes.map((s) => s.trim().toLowerCase())))
-      : ['openid', 'profile', 'email', 'offline_access'];
-
-    const status = input.status ?? 'active';
     const isFirstParty = input.isFirstParty ?? true;
+
+    const domainVerificationToken = generateDomainVerificationToken();
 
     const newApp = await prisma.oAuthClient.create({
       data: {
@@ -399,13 +621,14 @@ export class DeveloperService {
         name: cleanName,
         domain: cleanDomain,
         href: cleanHref,
-        description: input.description?.trim() || '',
+        description: cleanDescription,
         isFirstParty,
         requirePkce,
         redirectUris,
         postLogoutRedirectUris: postLogoutUris,
         allowedScopes,
         status,
+        domainVerificationToken,
       },
     });
 
@@ -417,6 +640,7 @@ export class DeveloperService {
       userAgent: auditCtx.userAgent,
       details: {
         name: cleanName,
+        domain: cleanDomain,
         clientType,
         requirePkce,
         redirectUris,
@@ -442,62 +666,97 @@ export class DeveloperService {
     const data: any = {};
 
     if (input.name !== undefined) {
-      const cleanName = input.name.trim();
-      if (!cleanName || cleanName.length > 120) {
-        throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Name must be between 1 and 120 characters.');
+      const nameRes = validateAppName(input.name);
+      if (!nameRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', nameRes.error);
       }
-      data.name = cleanName;
+      data.name = nameRes.value;
     }
 
     if (input.domain !== undefined) {
-      const cleanDomain = input.domain.trim().toLowerCase();
-      if (!cleanDomain || cleanDomain.length > 120) {
-        throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Domain must be between 1 and 120 characters.');
+      const domainRes = validatePrimaryDomain(input.domain, this.isDev);
+      if (!domainRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', domainRes.error);
       }
-      data.domain = cleanDomain;
+      data.domain = domainRes.value;
     }
 
+    const effectiveDomain: string = data.domain ?? existing.domain;
+
     if (input.href !== undefined) {
-      const cleanHref = input.href.trim();
-      if (!cleanHref) {
-        throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Homepage URL cannot be empty.');
+      const hrefRes = validateHomepageUrl(input.href, this.isDev, effectiveDomain);
+      if (!hrefRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', hrefRes.error);
       }
-      data.href = cleanHref;
+      data.href = hrefRes.value;
+    } else if (input.domain !== undefined) {
+      const existingHrefRes = validateHomepageUrl(existing.href, this.isDev, effectiveDomain);
+      if (!existingHrefRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', existingHrefRes.error);
+      }
     }
 
     if (input.description !== undefined) {
-      data.description = input.description.trim();
+      const descRes = validateAppDescription(input.description);
+      if (!descRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', descRes.error);
+      }
+      data.description = descRes.value;
     }
 
     if (input.status !== undefined) {
-      if (!['active', 'disabled', 'coming_soon'].includes(input.status)) {
-        throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Invalid status.');
+      const statusRes = validateAppStatus(input.status, true);
+      if (!statusRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', statusRes.error);
       }
-      data.status = input.status;
+      data.status = statusRes.value;
     }
 
     if (input.redirectUris !== undefined) {
-      const uris = input.redirectUris.map((u) => u.trim()).filter(Boolean);
+      if (!Array.isArray(input.redirectUris) || !input.redirectUris.every((u) => typeof u === 'string')) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Redirect URIs must be an array of URLs.');
+      }
+      const uris = Array.from(new Set(input.redirectUris.map((u) => u.trim()).filter(Boolean)));
       try {
-        validateExactRedirectUris(uris, this.isDev);
+        validateExactRedirectUris(uris, this.isDev, effectiveDomain);
       } catch (err) {
         throw new DeveloperServiceError(400, 'INVALID_INPUT', err instanceof Error ? err.message : 'Invalid redirect URIs.');
       }
       data.redirectUris = uris;
+    } else if (input.domain !== undefined) {
+      try {
+        validateExactRedirectUris(existing.redirectUris, this.isDev, effectiveDomain);
+      } catch (err) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', err instanceof Error ? err.message : 'Existing redirect URIs do not match the updated domain.');
+      }
     }
 
     if (input.postLogoutRedirectUris !== undefined) {
-      const uris = input.postLogoutRedirectUris.map((u) => u.trim()).filter(Boolean);
-      validatePostLogoutRedirectUris(uris, this.isDev);
+      if (
+        !Array.isArray(input.postLogoutRedirectUris) ||
+        !input.postLogoutRedirectUris.every((u) => typeof u === 'string')
+      ) {
+        throw new DeveloperServiceError(
+          400,
+          'INVALID_INPUT',
+          'Post-logout redirect URIs must be an array of URLs.'
+        );
+      }
+      const uris = Array.from(
+        new Set(input.postLogoutRedirectUris.map((u) => u.trim()).filter(Boolean))
+      );
+      validatePostLogoutRedirectUris(uris, this.isDev, effectiveDomain);
       data.postLogoutRedirectUris = uris;
+    } else if (input.domain !== undefined && existing.postLogoutRedirectUris.length > 0) {
+      validatePostLogoutRedirectUris(existing.postLogoutRedirectUris, this.isDev, effectiveDomain);
     }
 
     if (input.allowedScopes !== undefined) {
-      const scopes = Array.from(new Set(input.allowedScopes.map((s) => s.trim().toLowerCase()))).filter(Boolean);
-      if (!scopes.includes('openid')) {
-        throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Scopes must include "openid".');
+      const scopesRes = validateAllowedScopes(input.allowedScopes, { defaultIfUndefined: false });
+      if (!scopesRes.valid) {
+        throw new DeveloperServiceError(400, 'INVALID_INPUT', scopesRes.error);
       }
-      data.allowedScopes = scopes;
+      data.allowedScopes = scopesRes.value;
     }
 
     if (input.requirePkce !== undefined) {
@@ -505,6 +764,13 @@ export class DeveloperService {
         throw new DeveloperServiceError(400, 'INVALID_INPUT', 'Public clients must enforce PKCE.');
       }
       data.requirePkce = Boolean(input.requirePkce);
+    }
+
+    const domainChanged = Boolean(data.domain && data.domain !== existing.domain);
+    if (domainChanged) {
+      data.domainVerifiedAt = null;
+      data.domainVerificationCheckedAt = null;
+      data.domainVerificationToken = generateDomainVerificationToken();
     }
 
     await prisma.oAuthClient.update({
@@ -520,6 +786,167 @@ export class DeveloperService {
       userAgent: auditCtx.userAgent,
       details: {
         updatedFields: Object.keys(data),
+        ...(domainChanged ? { domainChangedVerificationReset: true } : {}),
+      },
+    });
+
+    return this.getApp(clientId);
+  }
+
+  async verifyDomain(
+    clientId: string,
+    auditCtx: AuditContext
+  ): Promise<{
+    verified: boolean;
+    domain: string;
+    verificationUrl: string;
+    verifiedAt: string | null;
+    checkedAt: string;
+    reason: string | null;
+    app: Awaited<ReturnType<DeveloperService['getApp']>>;
+  }> {
+    this.ensureDb();
+    const prisma = this.databaseService.getClient();
+
+    const existing = await prisma.oAuthClient.findUnique({
+      where: { clientId },
+    });
+    if (!existing) {
+      throw new DeveloperServiceError(404, 'APP_NOT_FOUND', `Application "${clientId}" not found.`);
+    }
+
+    const domainRes = validatePrimaryDomain(existing.domain, this.isDev);
+    if (!domainRes.valid) {
+      throw new DeveloperServiceError(400, 'INVALID_INPUT', domainRes.error);
+    }
+    const domain = domainRes.value;
+    const verificationUrl = buildDomainVerificationUrl(domain, this.isDev);
+
+    let expectedToken = existing.domainVerificationToken || '';
+    if (!expectedToken) {
+      expectedToken = generateDomainVerificationToken();
+      await prisma.oAuthClient.update({
+        where: { id: existing.id },
+        data: { domainVerificationToken: expectedToken },
+      });
+      const now = new Date();
+      return {
+        verified: false,
+        domain,
+        verificationUrl,
+        verifiedAt: null,
+        checkedAt: now.toISOString(),
+        reason:
+          'A new verification token was just issued for this application. Host it on your domain before clicking Verify domain.',
+        app: await this.getApp(clientId),
+      };
+    }
+
+    const now = new Date();
+    let verified = false;
+    let failureReason: string | null = null;
+
+    try {
+      const fetcher: DomainVerificationFetcher =
+        this.domainFetcher ??
+        ((targetUrl) => defaultDomainVerificationFetcher(targetUrl, this.isDev));
+
+      const response = await fetcher(verificationUrl);
+
+      if (response.status >= 300 && response.status < 400) {
+        failureReason = `Verification URL returned HTTP ${response.status} redirect. Serve ${DOMAIN_VERIFICATION_FILE_NAME} directly at ${verificationUrl} with HTTP 200 (redirects are blocked).`;
+      } else if (response.status !== 200) {
+        failureReason = `Expected HTTP 200 at ${verificationUrl}, but received HTTP ${response.status}.`;
+      } else {
+        const lowerType = (response.contentType || '').toLowerCase();
+        const trimmedStart = response.bodyText.trimStart().toLowerCase();
+        if (
+          lowerType.includes('text/html') ||
+          trimmedStart.startsWith('<!doctype html') ||
+          trimmedStart.startsWith('<html')
+        ) {
+          failureReason = `Received an HTML page instead of a plain text verification file at ${verificationUrl}. Ensure your server or SPA router does not rewrite /.well-known/* to index.html.`;
+        } else if (matchesDomainVerificationToken(response.bodyText, expectedToken)) {
+          verified = true;
+        } else {
+          failureReason = `The file at ${verificationUrl} was reachable, but its contents did not match the expected verification token.`;
+        }
+      }
+    } catch (err) {
+      if (err instanceof DeveloperServiceError) {
+        failureReason = err.message;
+      } else {
+        failureReason = `Could not reach ${verificationUrl}: ${
+          err instanceof Error ? err.message : 'Network error'
+        }`;
+      }
+    }
+
+    await prisma.oAuthClient.update({
+      where: { id: existing.id },
+      data: {
+        domainVerificationCheckedAt: now,
+        domainVerifiedAt: verified ? now : null,
+      },
+    });
+
+    await this.recordAudit({
+      actorUserId: auditCtx.actorUserId,
+      action: 'app.verify_domain',
+      targetClientId: clientId,
+      ipAddress: auditCtx.ipAddress,
+      userAgent: auditCtx.userAgent,
+      details: {
+        domain,
+        verificationUrl,
+        verified,
+        ...(failureReason ? { reason: failureReason } : {}),
+      },
+    });
+
+    const app = await this.getApp(clientId);
+    return {
+      verified,
+      domain,
+      verificationUrl,
+      verifiedAt: verified ? now.toISOString() : null,
+      checkedAt: now.toISOString(),
+      reason: failureReason,
+      app,
+    };
+  }
+
+  async rotateDomainVerificationToken(clientId: string, auditCtx: AuditContext) {
+    this.ensureDb();
+    const prisma = this.databaseService.getClient();
+
+    const existing = await prisma.oAuthClient.findUnique({
+      where: { clientId },
+      select: { id: true, domain: true, domainVerifiedAt: true },
+    });
+    if (!existing) {
+      throw new DeveloperServiceError(404, 'APP_NOT_FOUND', `Application "${clientId}" not found.`);
+    }
+
+    const nextToken = generateDomainVerificationToken();
+    await prisma.oAuthClient.update({
+      where: { id: existing.id },
+      data: {
+        domainVerificationToken: nextToken,
+        domainVerifiedAt: null,
+        domainVerificationCheckedAt: null,
+      },
+    });
+
+    await this.recordAudit({
+      actorUserId: auditCtx.actorUserId,
+      action: 'app.rotate_domain_token',
+      targetClientId: clientId,
+      ipAddress: auditCtx.ipAddress,
+      userAgent: auditCtx.userAgent,
+      details: {
+        domain: existing.domain,
+        previouslyVerified: Boolean(existing.domainVerifiedAt),
       },
     });
 

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   DeveloperService,
   DeveloperServiceError,
+  isPrivateOrReservedIp,
 } from '../services/developerService.ts';
 import {
   hashPasswordArgon2id,
@@ -16,6 +17,7 @@ import {
 } from '../services/oauthClientSeed.ts';
 import { bootstrapDeveloperOwner } from '../middleware/requireDeveloperOwner.ts';
 import type { DatabaseService } from '../services/databaseService.ts';
+import { validateCreateAppForm } from '../../src/lib/developerAppValidation.ts';
 
 function createMockDatabase() {
   const users: any[] = [];
@@ -424,4 +426,293 @@ test('Developer Console — Application Lifecycle & Versioned Credentials', asyn
     () => devService.deleteApp('kespend-app', { actorUserId: ownerId }),
     (err: unknown) => err instanceof DeveloperServiceError && err.code === 'APP_NOT_FOUND'
   );
+});
+
+test('Developer Console — Strict Frontend & Backend App Registration Validation', async () => {
+  const { databaseService, users } = createMockDatabase();
+  const ownerId = crypto.randomUUID();
+
+  users.push({
+    id: ownerId,
+    opastarEmail: 'owner@opastar.com',
+    displayName: 'Owner',
+    status: 'active',
+  });
+
+  // Production mode (allowLocalhost = false)
+  const prodDevService = new DeveloperService(databaseService, false);
+
+  const validBase = {
+    clientId: 'opastar-web',
+    name: 'Opastar',
+    domain: 'opastar.com',
+    href: 'https://opastar.com',
+    description: 'Opastar ecosystem portal',
+    clientType: 'confidential' as const,
+    redirectUris: ['https://opastar.com/auth/callback', 'https://app.opastar.com/auth/callback'],
+    postLogoutRedirectUris: ['https://opastar.com/'],
+    allowedScopes: ['openid', 'profile', 'email'],
+    status: 'active' as const,
+  };
+
+  // Rejects protocol/path in primary domain
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, domain: 'https://opastar.com/home' },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) =>
+      err instanceof DeveloperServiceError &&
+      err.code === 'INVALID_INPUT' &&
+      /without https:\/\/ or paths/i.test(err.message)
+  );
+
+  // Rejects javascript: or non-HTTPS or mismatched homepage URL
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, href: 'javascript:alert(1)' },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) => err instanceof DeveloperServiceError && err.code === 'INVALID_INPUT'
+  );
+
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, href: 'https://evil-site.com' },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) =>
+      err instanceof DeveloperServiceError &&
+      err.code === 'INVALID_INPUT' &&
+      /subdomain of opastar\.com/i.test(err.message)
+  );
+
+  // Rejects >256 character description
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, description: 'a'.repeat(257) },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) =>
+      err instanceof DeveloperServiceError &&
+      err.code === 'INVALID_INPUT' &&
+      /256 characters or fewer/i.test(err.message)
+  );
+
+  // Rejects mismatched redirect URI domain
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, redirectUris: ['https://other-domain.com/callback'] },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) =>
+      err instanceof DeveloperServiceError &&
+      err.code === 'INVALID_INPUT' &&
+      /subdomain of opastar\.com/i.test(err.message)
+  );
+
+  // Rejects unsupported scope and missing openid
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, allowedScopes: ['profile', 'email'] },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) =>
+      err instanceof DeveloperServiceError &&
+      err.code === 'INVALID_INPUT' &&
+      /openid/i.test(err.message)
+  );
+
+  await assert.rejects(
+    () =>
+      prodDevService.createApp(
+        { ...validBase, allowedScopes: ['openid', 'super_admin'] },
+        { actorUserId: ownerId }
+      ),
+    (err: unknown) =>
+      err instanceof DeveloperServiceError &&
+      err.code === 'INVALID_INPUT' &&
+      /Unsupported scope/i.test(err.message)
+  );
+
+  // Frontend form validator catches all errors field-by-field
+  const invalidForm = validateCreateAppForm(
+    {
+      clientId: 'ab',
+      name: '   ',
+      domain: 'https://bad domain',
+      href: 'http://evil.com',
+      description: 'x'.repeat(260),
+      clientType: 'confidential',
+      status: 'active',
+      redirectUrisRaw: 'https://opastar.com/callback#frag',
+      postLogoutUrisRaw: 'http://insecure.com',
+      allowedScopes: ['profile'],
+    },
+    false
+  );
+  assert.equal(invalidForm.valid, false);
+  assert.ok(invalidForm.fieldErrors.clientId);
+  assert.ok(invalidForm.fieldErrors.name);
+  assert.ok(invalidForm.fieldErrors.domain);
+  assert.ok(invalidForm.fieldErrors.href);
+  assert.ok(invalidForm.fieldErrors.description);
+  assert.ok(invalidForm.fieldErrors.redirectUris);
+  assert.ok(invalidForm.fieldErrors.postLogoutRedirectUris);
+  assert.ok(invalidForm.fieldErrors.allowedScopes);
+
+  // Valid creation succeeds and deduplicates URIs
+  const created = await prodDevService.createApp(
+    {
+      ...validBase,
+      redirectUris: [
+        'https://opastar.com/auth/callback',
+        'https://opastar.com/auth/callback',
+        'https://app.opastar.com/auth/callback',
+      ],
+    },
+    { actorUserId: ownerId }
+  );
+  assert.equal(created.redirectUris.length, 2);
+});
+
+test('Developer Console — .well-known Domain Verification, SSRF Protection, and Invalidation', async () => {
+  // 1. SSRF private/reserved IP detection
+  for (const unsafeIp of [
+    '127.0.0.1',
+    '10.0.0.5',
+    '172.16.10.2',
+    '192.168.1.1',
+    '169.254.169.254',
+    '0.0.0.0',
+    '::1',
+    'fd12:3456:789a::1',
+    'fe80::1ff:fe23:4567:890a',
+    '::ffff:127.0.0.1',
+  ]) {
+    assert.equal(isPrivateOrReservedIp(unsafeIp), true, `${unsafeIp} should be blocked`);
+  }
+  assert.equal(isPrivateOrReservedIp('1.1.1.1'), false);
+  assert.equal(isPrivateOrReservedIp('2606:4700:4700::1111'), false);
+
+  const { databaseService, users, oauthClients, auditLogs } = createMockDatabase();
+  const ownerId = crypto.randomUUID();
+  users.push({
+    id: ownerId,
+    opastarEmail: 'owner@opastar.com',
+    displayName: 'Owner',
+    status: 'active',
+  });
+
+  let mockFetchResponse = {
+    status: 404,
+    contentType: 'text/plain',
+    bodyText: 'Not found',
+  };
+
+  const devService = new DeveloperService(databaseService, false, async () => mockFetchResponse);
+
+  const created = await devService.createApp(
+    {
+      clientId: 'verify-app',
+      name: 'Verify App',
+      domain: 'verify.opastar.com',
+      href: 'https://verify.opastar.com',
+      description: 'Domain verification test app',
+      clientType: 'confidential',
+      redirectUris: ['https://verify.opastar.com/callback'],
+    },
+    { actorUserId: ownerId }
+  );
+
+  assert.match(created.domainVerificationToken, /^opastar-domain-verification=[0-9a-f]{48}$/);
+  assert.equal(
+    created.domainVerificationUrl,
+    'https://verify.opastar.com/.well-known/opastar-domain-verification.txt'
+  );
+  assert.equal(created.domainVerified, false);
+
+  // 2. HTTP 404 failure diagnostic
+  const fail404 = await devService.verifyDomain('verify-app', { actorUserId: ownerId });
+  assert.equal(fail404.verified, false);
+  assert.match(fail404.reason || '', /HTTP 404/);
+
+  // 3. HTTP 302 redirect failure
+  mockFetchResponse = { status: 302, contentType: 'text/plain', bodyText: '' };
+  const failRedirect = await devService.verifyDomain('verify-app', { actorUserId: ownerId });
+  assert.equal(failRedirect.verified, false);
+  assert.match(failRedirect.reason || '', /redirect/i);
+
+  // 4. SPA HTML rewrite soft-404 detection
+  mockFetchResponse = {
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    bodyText: '<!doctype html><html><body>SPA</body></html>',
+  };
+  const failHtml = await devService.verifyDomain('verify-app', { actorUserId: ownerId });
+  assert.equal(failHtml.verified, false);
+  assert.match(failHtml.reason || '', /HTML page/i);
+
+  // 5. Wrong token content fails
+  mockFetchResponse = {
+    status: 200,
+    contentType: 'text/plain',
+    bodyText: 'opastar-domain-verification=wrongtoken',
+  };
+  const failMismatch = await devService.verifyDomain('verify-app', { actorUserId: ownerId });
+  assert.equal(failMismatch.verified, false);
+  assert.match(failMismatch.reason || '', /did not match/i);
+
+  // 6. Matching token succeeds (including comments / multiple tokens)
+  mockFetchResponse = {
+    status: 200,
+    contentType: 'text/plain; charset=utf-8',
+    bodyText: `# Opastar verification\n${created.domainVerificationToken}\n`,
+  };
+  const success = await devService.verifyDomain('verify-app', { actorUserId: ownerId });
+  assert.equal(success.verified, true);
+  assert.ok(success.verifiedAt);
+  assert.equal(success.app.domainVerified, true);
+  assert.ok(auditLogs.some((l) => l.action === 'app.verify_domain' && l.details?.verified === true));
+
+  // 7. Changing domain in updateApp MUST invalidate verification and issue a new token
+  const updatedDomain = await devService.updateApp(
+    'verify-app',
+    {
+      domain: 'new.opastar.com',
+      href: 'https://new.opastar.com',
+      redirectUris: ['https://new.opastar.com/callback'],
+    },
+    { actorUserId: ownerId }
+  );
+  assert.equal(updatedDomain.domainVerified, false);
+  assert.equal(updatedDomain.domainVerifiedAt, null);
+  assert.notEqual(updatedDomain.domainVerificationToken, created.domainVerificationToken);
+
+  // 8. Re-verify then rotate token resets verified state
+  mockFetchResponse = {
+    status: 200,
+    contentType: 'text/plain',
+    bodyText: updatedDomain.domainVerificationToken,
+  };
+  const reVerified = await devService.verifyDomain('verify-app', { actorUserId: ownerId });
+  assert.equal(reVerified.verified, true);
+
+  const rotated = await devService.rotateDomainVerificationToken('verify-app', {
+    actorUserId: ownerId,
+  });
+  assert.equal(rotated.domainVerified, false);
+  assert.notEqual(rotated.domainVerificationToken, updatedDomain.domainVerificationToken);
+  assert.ok(auditLogs.some((l) => l.action === 'app.rotate_domain_token'));
+
+  // 9. Lazy token generation on legacy rows missing domainVerificationToken
+  oauthClients[0].domainVerificationToken = null;
+  const lazyLoaded = await devService.getApp('verify-app');
+  assert.match(lazyLoaded.domainVerificationToken, /^opastar-domain-verification=[0-9a-f]{48}$/);
 });

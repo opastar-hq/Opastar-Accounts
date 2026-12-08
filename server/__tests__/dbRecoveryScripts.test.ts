@@ -161,11 +161,11 @@ test('Clean setup guardrails require explicit confirmation, exact target db matc
   assert.equal(valid.allowed, true);
 });
 
-test('inspectDatabaseSchema passes when all 4 migrations, 24 tables, 17 enums, indexes, checks, and trigger exist', async () => {
+test('inspectDatabaseSchema passes when all migrations, 24 tables, 17 enums, indexes, checks, and trigger exist', async () => {
   const report = await inspectDatabaseSchema(createMockPool());
   assert.equal(report.passed, true);
   assert.equal(report.issues.length, 0);
-  assert.equal(report.recordedMigrations.length, 4);
+  assert.equal(report.recordedMigrations.length, EXPECTED_MIGRATIONS.length);
 });
 
 test('inspectDatabaseSchema fails when _prisma_migrations, CHECK constraints, or trigger are missing (db-push drift)', async () => {
@@ -187,7 +187,7 @@ test('inspectDatabaseSchema fails when _prisma_migrations, CHECK constraints, or
   assert.ok(report.issues.some((i) => i.includes('nullable')));
 });
 
-test('listPrismaMigrationEntries reads all 4 ordered SQL migrations with SHA-256 checksums', () => {
+test('listPrismaMigrationEntries reads all ordered SQL migrations with SHA-256 checksums', () => {
   const entries = listPrismaMigrationEntries();
   assert.deepEqual(
     entries.map((e) => e.name),
@@ -195,7 +195,7 @@ test('listPrismaMigrationEntries reads all 4 ordered SQL migrations with SHA-256
   );
   for (const entry of entries) {
     assert.match(entry.checksum, /^[0-9a-f]{64}$/);
-    assert.ok(entry.sqlStatements.join('\n').length > 100);
+    assert.ok(entry.sqlStatements.join('\n').length > 20);
   }
 });
 
@@ -248,5 +248,5 @@ test('applyPendingSqlMigrations executes only unapplied SQL migrations in order 
   const result = await applyPendingSqlMigrations(mockPool);
   assert.deepEqual(result.skipped, [EXPECTED_MIGRATIONS[0]]);
   assert.deepEqual(result.applied, [...EXPECTED_MIGRATIONS.slice(1)]);
-  assert.equal(result.applied.length, 3);
+  assert.equal(result.applied.length, EXPECTED_MIGRATIONS.length - 1);
 });

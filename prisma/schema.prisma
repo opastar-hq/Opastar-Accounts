@@ -366,12 +366,15 @@ model OAuthClient {
   description            String            @db.VarChar(256)
   isFirstParty           Boolean           @default(false) @map("is_first_party")
   requirePkce            Boolean           @default(true) @map("require_pkce")
-  redirectUris           String[]          @map("redirect_uris")
-  postLogoutRedirectUris String[]          @default([]) @map("post_logout_redirect_uris")
-  allowedScopes          String[]          @map("allowed_scopes")
-  status                 OAuthClientStatus @default(active)
-  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  redirectUris                String[]          @map("redirect_uris")
+  postLogoutRedirectUris      String[]          @default([]) @map("post_logout_redirect_uris")
+  allowedScopes               String[]          @map("allowed_scopes")
+  status                      OAuthClientStatus @default(active)
+  domainVerificationToken     String?           @map("domain_verification_token") @db.VarChar(128)
+  domainVerifiedAt            DateTime?         @map("domain_verified_at") @db.Timestamptz(6)
+  domainVerificationCheckedAt DateTime?         @map("domain_verification_checked_at") @db.Timestamptz(6)
+  createdAt                   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   userAccess         UserAppAccess[]
   userConsents       UserConsent[]

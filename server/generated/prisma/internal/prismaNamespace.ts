@@ -2459,6 +2459,9 @@ export const OAuthClientScalarFieldEnum = {
   postLogoutRedirectUris: 'postLogoutRedirectUris',
   allowedScopes: 'allowedScopes',
   status: 'status',
+  domainVerificationToken: 'domainVerificationToken',
+  domainVerifiedAt: 'domainVerifiedAt',
+  domainVerificationCheckedAt: 'domainVerificationCheckedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

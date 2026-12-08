@@ -41,6 +41,8 @@ export interface DeveloperAppSummary {
   allowedScopes: string[];
   status: 'active' | 'disabled' | 'coming_soon';
   hasLegacySecret: boolean;
+  domainVerified: boolean;
+  domainVerifiedAt: string | null;
   activeCredentialsCount: number;
   totalCredentialsCount: number;
   createdAt: string;
@@ -74,9 +76,25 @@ export interface DeveloperAppDetail {
   allowedScopes: string[];
   status: 'active' | 'disabled' | 'coming_soon';
   hasLegacySecret: boolean;
+  domainVerificationToken: string;
+  domainVerificationFileName: string;
+  domainVerificationUrl: string;
+  domainVerified: boolean;
+  domainVerifiedAt: string | null;
+  domainVerificationCheckedAt: string | null;
   credentials: DeveloperCredential[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DomainVerificationResult {
+  verified: boolean;
+  domain: string;
+  verificationUrl: string;
+  verifiedAt: string | null;
+  checkedAt: string;
+  reason: string | null;
+  app: DeveloperAppDetail;
 }
 
 export interface CreateAppPayload {
@@ -195,6 +213,24 @@ export const developerClient = {
       `/apps/${encodeURIComponent(clientId)}`,
       {
         method: 'DELETE',
+      }
+    );
+  },
+
+  async verifyDomain(clientId: string): Promise<DomainVerificationResult> {
+    return request<DomainVerificationResult>(
+      `/apps/${encodeURIComponent(clientId)}/verify-domain`,
+      {
+        method: 'POST',
+      }
+    );
+  },
+
+  async rotateDomainToken(clientId: string): Promise<DeveloperAppDetail> {
+    return request<DeveloperAppDetail>(
+      `/apps/${encodeURIComponent(clientId)}/domain-verification/rotate`,
+      {
+        method: 'POST',
       }
     );
   },

@@ -158,6 +158,35 @@ export function createDeveloperRouter(params: {
     }
   });
 
+  // 5c. Verify domain via live .well-known file fetch
+  router.post('/apps/:clientId/verify-domain', requireSensitiveOwner, async (req, res) => {
+    try {
+      const auditCtx = getAuditContext(req, res);
+      const result = await developerService.verifyDomain(req.params.clientId, auditCtx);
+      sendSuccess(res, 200, result);
+    } catch (error) {
+      handleDeveloperError(res, error, 'verify-domain');
+    }
+  });
+
+  // 5d. Rotate domain verification token (resets verified state)
+  router.post(
+    '/apps/:clientId/domain-verification/rotate',
+    requireSensitiveOwner,
+    async (req, res) => {
+      try {
+        const auditCtx = getAuditContext(req, res);
+        const app = await developerService.rotateDomainVerificationToken(
+          req.params.clientId,
+          auditCtx
+        );
+        sendSuccess(res, 200, app);
+      } catch (error) {
+        handleDeveloperError(res, error, 'rotate-domain-token');
+      }
+    }
+  );
+
   // 6. Generate versioned credential
   router.post('/apps/:clientId/credentials', requireSensitiveOwner, async (req, res) => {
     try {

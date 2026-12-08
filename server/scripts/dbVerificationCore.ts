@@ -10,6 +10,7 @@ export const EXPECTED_MIGRATIONS = [
   '20261203010000_phase3a_identity_foundation',
   '20261203020000_require_birth_date_and_gender',
   '20261205000000_add_developer_console',
+  '20261208000000_add_domain_verification',
 ] as const;
 
 export const EXPECTED_PUBLIC_TABLES = [
