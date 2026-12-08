@@ -1253,8 +1253,9 @@ export function createApiV1Router(deps: {
   router.post('/users/me/privacy/export', verifyVerifiedUser, async (_req, res) => {
     try {
       const authUser = res.locals.authUser as AuthenticatedSubject;
-      const state = await accountService.requestDataExport(authUser.uid);
-      sendSuccess(res, 200, state);
+      await accountService.requestDataExport(authUser.uid);
+      const readyState = await accountService.markDataExportReady(authUser.uid);
+      sendSuccess(res, 200, readyState);
     } catch (error) {
       handleRouteError(res, error, 'privacy-export-request');
     }
@@ -1267,6 +1268,16 @@ export function createApiV1Router(deps: {
       sendSuccess(res, 200, state);
     } catch (error) {
       handleRouteError(res, error, 'privacy-export-status');
+    }
+  });
+
+  router.get('/users/me/privacy/export/download', verifyVerifiedUser, async (_req, res) => {
+    try {
+      const authUser = res.locals.authUser as AuthenticatedSubject;
+      const payload = await accountService.buildUserExportArchive(authUser.uid);
+      sendSuccess(res, 200, { payload });
+    } catch (error) {
+      handleRouteError(res, error, 'privacy-export-download');
     }
   });
 

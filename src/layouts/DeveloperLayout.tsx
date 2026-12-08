@@ -1,13 +1,11 @@
 import React from 'react';
 import { NavLink, Navigate, useLocation, Link } from 'react-router-dom';
 import {
-  ShieldAlert,
   ArrowLeft,
   LayoutDashboard,
   Layers,
   FileText,
   KeyRound,
-  ExternalLink,
 } from 'lucide-react';
 import { Header } from '../design/components/Header';
 import { Footer } from '../design/components/Footer';
@@ -27,7 +25,7 @@ export function DeveloperLayout({
   subtitle,
   actions,
 }: DeveloperLayoutProps) {
-  const { signedIn, loading, signingOut, revalidatingSession, user } = useAuth();
+  const { signedIn, loading, signingOut, revalidatingSession } = useAuth();
   const location = useLocation();
 
   if (loading || signingOut || revalidatingSession) {
@@ -65,81 +63,113 @@ export function DeveloperLayout({
       <div
         aria-hidden="true"
         style={{ background: 'var(--color-hero-glow)' }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-[480px]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
       />
 
-      {/* Top Header */}
       <Header variant="account" />
 
       {/* Developer Console Sub-Banner */}
-      <div className="relative z-10 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1140px] flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-3">
+      <div
+        style={{
+          backgroundColor: 'var(--color-header-bg)',
+          borderColor: 'var(--color-border-subtle)',
+          backdropFilter: 'var(--backdrop-card)',
+          WebkitBackdropFilter: 'var(--backdrop-card)',
+        }}
+        className="relative z-10 border-b"
+      >
+        <div className="mx-auto flex max-w-[1080px] flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <Link
               to="/account"
-              className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] transition-colors mr-2"
+              style={{ color: 'var(--color-text-secondary)' }}
+              className="opastar-transition inline-flex items-center gap-1.5 text-[13px] font-semibold hover:text-[var(--color-text)]"
               title="Return to Account Settings"
             >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Accounts</span>
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span>Account</span>
             </Link>
-            <div className="h-4 w-[1px] bg-[var(--color-border-subtle)]" />
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4.5 w-4.5 text-[var(--color-link)]" />
-              <h1 className="text-[17px] font-bold text-[var(--color-text)] tracking-tight">
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: 'var(--color-border)' }}
+              className="h-4 w-[1px]"
+            />
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                style={{
+                  backgroundColor: 'var(--color-accent-tint)',
+                  color: 'var(--color-link)',
+                }}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
+              >
+                <KeyRound className="h-4 w-4" />
+              </span>
+              <span className="text-[16px] font-semibold tracking-tight">
                 Developer Console
-              </h1>
-              <Badge variant="accent" className="font-mono text-[11px] py-0 px-2">
-                Owner Only
-              </Badge>
+              </span>
+              <Badge variant="accent">Owner</Badge>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <nav className="flex items-center gap-1.5 overflow-x-auto">
-              {navItems.map((item) => {
-                const isActive = item.exact
-                  ? location.pathname === item.path
-                  : location.pathname.startsWith(item.path);
+          <nav aria-label="Developer console navigation" className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+            {navItems.map((item) => {
+              const isActive = item.exact
+                ? location.pathname === item.path
+                : location.pathname.startsWith(item.path);
 
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-all ${
-                      isActive
-                        ? 'bg-[var(--color-accent-tint)] text-[var(--color-link)] font-semibold shadow-xs'
-                        : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-border-subtle)]/50'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </div>
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: 'var(--color-accent-tint)',
+                          color: 'var(--color-link)',
+                        }
+                      : {
+                          color: 'var(--color-text-secondary)',
+                        }
+                  }
+                  className="opastar-transition flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-[14px] font-semibold whitespace-nowrap shrink-0 hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)]"
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
         </div>
       </div>
 
       {/* Main Content Area */}
-      <main className="relative z-10 mx-auto w-full max-w-[1140px] flex-1 px-4 py-8 sm:px-6">
+      <main className="relative z-10 mx-auto w-full max-w-[1080px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
         {(title || subtitle || actions) && (
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--color-border-subtle)] pb-6">
-            <div>
+          <div
+            style={{ borderColor: 'var(--color-border-subtle)' }}
+            className="mb-6 flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between"
+          >
+            <div className="min-w-0">
               {title && (
-                <h2 className="text-[24px] font-bold tracking-tight text-[var(--color-text)]">
+                <h1 className="type-h2 text-[26px] sm:text-[32px] break-words">
                   {title}
-                </h2>
+                </h1>
               )}
               {subtitle && (
-                <p className="mt-1 text-[14px] text-[var(--color-text-secondary)]">
+                <p
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="mt-1 text-[15px] leading-[1.5] break-words"
+                >
                   {subtitle}
                 </p>
               )}
             </div>
-            {actions && <div className="flex items-center gap-3 shrink-0">{actions}</div>}
+            {actions && (
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {actions}
+              </div>
+            )}
           </div>
         )}
 

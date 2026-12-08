@@ -59,29 +59,33 @@ export function PrivacyPage() {
   const handleRequestExport = async () => {
     setExportLoading(true);
     try {
-      const pending = await backend.preferences.requestDataExport();
-      setDataExport(pending);
-      showToast('Preparing your personal data archive…', 'info');
-      window.setTimeout(async () => {
-        const ready = await backend.preferences.markDataExportReady();
-        setDataExport(ready);
-        showToast('Your Opastar data archive is ready to download.', 'success');
-      }, 1500);
+      const ready = await backend.preferences.requestDataExport();
+      setDataExport(ready);
+      showToast('Your Opastar data archive is ready to download.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to prepare archive.', 'error');
     } finally {
       setExportLoading(false);
     }
   };
 
-  const handleDownloadArchive = () => {
-    const payload = backend.preferences.generateExportPayload();
-    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'opastar-account-export.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Archive downloaded.', 'success');
+  const handleDownloadArchive = async () => {
+    setExportLoading(true);
+    try {
+      const payload = await backend.preferences.downloadDataExport();
+      const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'opastar-account-export.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Archive downloaded.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to download archive.', 'error');
+    } finally {
+      setExportLoading(false);
+    }
   };
 
   const openDeleteFlow = () => {
@@ -158,7 +162,7 @@ export function PrivacyPage() {
           <>
             {/* Data Export Card */}
             <Card variant="surface" padding="lg">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   <span
                     style={{
@@ -169,30 +173,28 @@ export function PrivacyPage() {
                   >
                     <FileArchive className="h-5 w-5" />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="type-h3 text-[19px]">{copy.exportTitle}</h2>
-                      {dataExport.status === 'pending' && (
-                        <Badge variant="warning">Preparing archive</Badge>
-                      )}
-                      {dataExport.status === 'ready' && (
+                      {dataExport.status === 'ready' && dataExport.fileSizeLabel && (
                         <Badge variant="success">Ready · {dataExport.fileSizeLabel}</Badge>
                       )}
                     </div>
                     <p
                       style={{ color: 'var(--color-text-secondary)' }}
-                      className="text-[14px] leading-[1.5] mt-1"
+                      className="text-[14px] leading-[1.5] mt-1 break-words"
                     >
                       {copy.exportBody}
                     </p>
                   </div>
                 </div>
 
-                <div className="shrink-0">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0">
                   {dataExport.status === 'ready' ? (
                     <Button
                       variant="primary"
                       size="sm"
+                      loading={exportLoading}
                       leftIcon={<Download className="h-4 w-4" />}
                       onClick={handleDownloadArchive}
                     >
@@ -202,10 +204,10 @@ export function PrivacyPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      loading={exportLoading || dataExport.status === 'pending'}
+                      loading={exportLoading}
                       onClick={handleRequestExport}
                     >
-                      {dataExport.status === 'pending' ? 'Preparing…' : copy.exportButton}
+                      {copy.exportButton}
                     </Button>
                   )}
                 </div>
@@ -222,7 +224,7 @@ export function PrivacyPage() {
                 </Alert>
               )}
 
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   <span
                     style={{
@@ -233,18 +235,18 @@ export function PrivacyPage() {
                   >
                     <Trash2 className="h-5 w-5" />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="type-h3 text-[19px]">{copy.deleteTitle}</h2>
                     <p
                       style={{ color: 'var(--color-text-secondary)' }}
-                      className="text-[14px] leading-[1.5] mt-1"
+                      className="text-[14px] leading-[1.5] mt-1 break-words"
                     >
                       {copy.deleteBody}
                     </p>
                   </div>
                 </div>
 
-                <div className="shrink-0">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0">
                   {deletion.scheduled ? (
                     <Button
                       variant="secondary"
@@ -296,7 +298,7 @@ export function PrivacyPage() {
               className="flex flex-col gap-2 text-[14px] leading-[1.5] list-disc pl-5"
             >
               <li>You will lose access to kespend and all connected Opastar products.</li>
-              <li>Your passkeys, backup codes, and active device sessions will be revoked.</li>
+              <li>Your two-step backup codes, connected app tokens, and active device sessions will be revoked.</li>
               <li>Download your data archive beforehand if you wish to keep a copy.</li>
             </ul>
             <div className="flex justify-end gap-3 pt-2">

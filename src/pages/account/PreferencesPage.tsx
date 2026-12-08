@@ -60,7 +60,7 @@ export function PreferencesPage() {
 
         {/* Appearance Card */}
         <Card variant="surface" padding="lg">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0 flex-1">
               <span
                 style={{
@@ -71,7 +71,7 @@ export function PreferencesPage() {
               >
                 <Palette className="h-5 w-5" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="type-h3 text-[19px]">{copy.themeTitle}</h2>
                   <Badge variant="neutral">
@@ -84,14 +84,16 @@ export function PreferencesPage() {
                 </div>
                 <p
                   style={{ color: 'var(--color-text-secondary)' }}
-                  className="text-[14px] leading-[1.5] mt-1"
+                  className="text-[14px] leading-[1.5] mt-1 break-words"
                 >
                   {copy.themeBody}
                 </p>
               </div>
             </div>
 
-            <ThemeToggle showLabels />
+            <div className="shrink-0">
+              <ThemeToggle showLabels />
+            </div>
           </div>
         </Card>
 

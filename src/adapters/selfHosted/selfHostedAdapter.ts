@@ -522,6 +522,13 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
       });
       return res.data;
     },
+    downloadDataExport: async () => {
+      const res = await apiClient.request<{ payload: string }>({
+        method: 'GET',
+        path: '/api/v1/users/me/privacy/export/download',
+      });
+      return res.data.payload;
+    },
     generateExportPayload: () =>
       JSON.stringify(
         {

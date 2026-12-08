@@ -5,12 +5,10 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Database,
-  KeyRound,
   Laptop,
   ShieldAlert,
   ShieldCheck,
   User,
-  Wallet,
 } from 'lucide-react';
 import { AccountLayout } from '../../layouts/AccountLayout';
 import { Card } from '../../design/components/Card';
@@ -18,6 +16,7 @@ import { Avatar } from '../../design/components/Avatar';
 import { Badge } from '../../design/components/Badge';
 import { Button } from '../../design/components/Button';
 import { ListRow } from '../../design/components/ListRow';
+import { ProductIcon } from '../../design/components/ProductIcon';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
@@ -65,24 +64,10 @@ export function OverviewPage() {
     },
     {
       id: 'mfa',
-      label: 'Add two-step verification',
+      label: 'Two-step verification enabled',
       done: Boolean(security?.mfaEnabled),
       to: '/account/security',
       cta: 'Set up',
-    },
-    {
-      id: 'passkey',
-      label: 'Register at least one passkey',
-      done: (security?.passkeys.length ?? 0) > 0,
-      to: '/account/security',
-      cta: 'Add passkey',
-    },
-    {
-      id: 'phone',
-      label: 'Add a recovery phone number',
-      done: Boolean(user?.phoneVerified),
-      to: '/account/profile',
-      cta: 'Add phone',
     },
   ];
 
@@ -90,9 +75,7 @@ export function OverviewPage() {
   const checkupBadge =
     completedCount === checkupItems.length
       ? { variant: 'success' as const, label: 'All checks complete' }
-      : completedCount >= 2
-      ? { variant: 'warning' as const, label: 'Attention recommended' }
-      : { variant: 'error' as const, label: 'Action needed' };
+      : { variant: 'warning' as const, label: 'Attention recommended' };
 
   return (
     <AccountLayout>
@@ -101,7 +84,7 @@ export function OverviewPage() {
         <section className="flex items-center gap-4">
           <Avatar name={user?.name ?? 'Opastar'} src={user?.avatarUrl} size="xl" />
           <div className="min-w-0">
-            <h1 className="type-h2 text-[28px] sm:text-[32px] truncate">
+            <h1 className="type-h2 text-[28px] sm:text-[32px] break-words">
               {copy.greetingPrefix} {user?.name?.split(' ')[0] || 'there'}
             </h1>
             <p style={{ color: 'var(--color-text-secondary)' }} className="text-[15px] mt-0.5">
@@ -128,15 +111,11 @@ export function OverviewPage() {
                       backgroundColor:
                         checkupBadge.variant === 'success'
                           ? 'var(--color-success-tint)'
-                          : checkupBadge.variant === 'warning'
-                          ? 'var(--color-warning-tint)'
-                          : 'var(--color-error-tint)',
+                          : 'var(--color-warning-tint)',
                       color:
                         checkupBadge.variant === 'success'
                           ? 'var(--color-success)'
-                          : checkupBadge.variant === 'warning'
-                          ? 'var(--color-warning)'
-                          : 'var(--color-error)',
+                          : 'var(--color-warning)',
                     }}
                     className="inline-flex h-10 w-10 items-center justify-center rounded-[12px]"
                   >
@@ -167,7 +146,7 @@ export function OverviewPage() {
                   <div
                     key={item.id}
                     style={{ borderColor: 'var(--color-border-subtle)' }}
-                    className="flex items-center justify-between gap-3 py-3"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 py-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <CheckCircle2
@@ -193,7 +172,7 @@ export function OverviewPage() {
                         Done
                       </span>
                     ) : (
-                      <Link to={item.to}>
+                      <Link to={item.to} className="shrink-0 self-start sm:self-center">
                         <Button variant="secondary" size="sm">
                           {item.cta}
                         </Button>
@@ -214,21 +193,21 @@ export function OverviewPage() {
               {
                 to: '/account/profile',
                 title: 'Personal info',
-                desc: user?.email || 'Name, email, and phone',
+                desc: user?.email || 'Name and primary email',
                 Icon: User,
               },
               {
                 to: '/account/security',
-                title: 'Passkeys & 2-step',
-                desc: `${security?.passkeys.length ?? 0} passkey · ${
-                  security?.mfaEnabled ? '2-step on' : '2-step off'
-                }`,
-                Icon: KeyRound,
+                title: 'Password & 2-step',
+                desc: security?.mfaEnabled
+                  ? `2-step active · ${security.backupCodesRemaining} backup codes`
+                  : `2-step off · Password updated ${security?.passwordLastUpdated ?? ''}`,
+                Icon: ShieldCheck,
               },
               {
                 to: '/account/devices',
                 title: 'Signed-in devices',
-                desc: `${devices.length} active sessions`,
+                desc: `${devices.length} active session${devices.length === 1 ? '' : 's'}`,
                 Icon: Laptop,
               },
               {
@@ -295,12 +274,16 @@ export function OverviewPage() {
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
             </div>
+          ) : products.length === 0 ? (
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] py-2">
+              No connected products yet.
+            </p>
           ) : (
             <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
               {products.map((product) => (
                 <ListRow
                   key={product.id}
-                  icon={<Wallet className="h-4.5 w-4.5" />}
+                  icon={<ProductIcon productId={product.id} domain={product.domain} size="sm" />}
                   title={product.name}
                   meta={
                     <Badge

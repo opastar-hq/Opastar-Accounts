@@ -643,7 +643,14 @@ export class AccountService {
     const prisma = this.databaseService.getClient();
 
     const clients = await prisma.oAuthClient.findMany({
-      where: { isFirstParty: true },
+      where: {
+        clientId: { not: 'accounts-portal' },
+        status: { not: 'coming_soon' },
+        OR: [
+          { isFirstParty: true },
+          { userConsents: { some: { userId } } },
+        ],
+      },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
@@ -671,25 +678,25 @@ export class AccountService {
     return clients.map((client) => {
       const consent = client.userConsents[0];
       let productStatus: ConnectedProduct['status'] = 'Active';
-      if (client.status === 'coming_soon') {
-        productStatus = 'Coming soon';
-      } else if (client.status === 'disabled' || consent?.status === 'revoked') {
+      if (client.status === 'disabled' || consent?.status === 'revoked') {
         productStatus = 'Disconnected';
       }
+
+      const cleanDescription = (client.description || '')
+        .replace(/\s*\(BFF confidential client\)\s*$/i, '')
+        .trim();
 
       return {
         id: client.clientId,
         name: client.name,
         domain: client.domain,
         href: client.href,
-        description: client.description,
+        description: cleanDescription,
         lastUsed: consent?.lastUsedAt
           ? formatShortDate(consent.lastUsedAt)
           : consent?.grantedAt
             ? formatShortDate(consent.grantedAt)
-            : client.status === 'coming_soon'
-              ? 'Not launched'
-              : 'Ready',
+            : 'Ready',
         status: productStatus,
         firstParty: client.isFirstParty,
         scopes: consent?.grantedScopes?.length
@@ -843,11 +850,69 @@ export class AccountService {
     };
   }
 
+  async buildUserExportArchive(userId: string): Promise<string> {
+    this.ensureDb();
+    const [profile, preferences, securityState, connectedProducts] = await Promise.all([
+      this.getProfile(userId),
+      this.getPreferences(userId),
+      this.getSecurityState(userId),
+      this.listConnectedProducts(userId),
+    ]);
+
+    const prisma = this.databaseService.getClient();
+    const sessions = await prisma.session.findMany({
+      where: { userId, revokedAt: null },
+      orderBy: { lastActiveAt: 'desc' },
+      select: {
+        id: true,
+        createdAt: true,
+        lastActiveAt: true,
+        expiresAt: true,
+        device: {
+          select: {
+            deviceName: true,
+            os: true,
+            browser: true,
+            deviceKind: true,
+          },
+        },
+      },
+    });
+
+    return JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        account: profile,
+        preferences,
+        security: {
+          passwordLastUpdated: securityState.passwordLastUpdated,
+          mfaEnabled: securityState.mfaEnabled,
+          mfaMethod: securityState.mfaMethod,
+          backupCodesRemaining: securityState.backupCodesRemaining,
+          recentActivity: securityState.recentActivity,
+        },
+        activeDevices: sessions.map((s) => ({
+          id: s.id,
+          deviceName: s.device.deviceName,
+          os: s.device.os,
+          browser: s.device.browser,
+          deviceKind: s.device.deviceKind,
+          createdAt: s.createdAt.toISOString(),
+          lastActiveAt: s.lastActiveAt.toISOString(),
+          expiresAt: s.expiresAt.toISOString(),
+        })),
+        connectedProducts,
+      },
+      null,
+      2
+    );
+  }
+
   async markDataExportReady(userId: string): Promise<DataExportState> {
     this.ensureDb();
     const prisma = this.databaseService.getClient();
-    const profile = await this.getProfile(userId);
-    const bytes = Buffer.byteLength(JSON.stringify(profile), 'utf8');
+    const payload = await this.buildUserExportArchive(userId);
+    const bytes = Buffer.byteLength(payload, 'utf8');
     const sizeLabel = `${Math.max(1, Math.ceil(bytes / 1024))} KB JSON`;
 
     const updated = await prisma.userSecuritySetting.upsert({

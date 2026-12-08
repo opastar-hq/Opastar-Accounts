@@ -1,17 +1,59 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { Modal } from './Modal';
 import { Button } from './Button';
+import { Badge } from './Badge';
+import { Skeleton } from './Skeleton';
 import { contentEn } from '../../content/content.en';
+import { useBackend } from '../../lib/useBackend';
 
 type LegalKey = keyof typeof contentEn.footer.legalSummaries;
 
+interface HealthResponse {
+  status: string;
+  databaseLatencyMs?: number;
+  capabilities?: {
+    databaseConfigured?: boolean;
+    databaseConnected?: boolean;
+    emailDeliveryConfigured?: boolean;
+  };
+}
+
 export function Footer() {
+  const backend = useBackend();
   const [activeLegal, setActiveLegal] = useState<LegalKey | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthData, setHealthData] = useState<HealthResponse | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   const summary = activeLegal ? contentEn.footer.legalSummaries[activeLegal] : null;
+
+  useEffect(() => {
+    if (activeLegal !== 'status') return;
+    let active = true;
+    setHealthLoading(true);
+    setHealthError(null);
+    backend.apiClient
+      .request<HealthResponse>({
+        method: 'GET',
+        path: '/api/v1/health',
+        requiresAuth: false,
+      })
+      .then((res) => {
+        if (active) setHealthData(res.data);
+      })
+      .catch(() => {
+        if (active) setHealthError('Unable to reach service status endpoint.');
+      })
+      .finally(() => {
+        if (active) setHealthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeLegal, backend]);
 
   return (
     <footer
@@ -99,9 +141,50 @@ export function Footer() {
           </Button>
         }
       >
-        <p style={{ color: 'var(--color-text-secondary)' }} className="text-[15px] leading-[1.6]">
-          {summary?.body}
-        </p>
+        {activeLegal === 'status' ? (
+          healthLoading ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : healthError ? (
+            <p style={{ color: 'var(--color-error)' }} className="text-[14px] leading-[1.5]">
+              {healthError}
+            </p>
+          ) : (
+            <div
+              style={{ borderColor: 'var(--color-border-subtle)' }}
+              className="divide-y text-[14px]"
+            >
+              <div className="flex items-center justify-between py-2.5">
+                <span style={{ color: 'var(--color-text-secondary)' }}>Identity & OAuth API</span>
+                <Badge variant={healthData?.status === 'ok' ? 'success' : 'warning'}>
+                  {healthData?.status === 'ok' ? 'Operational' : 'Degraded'}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span style={{ color: 'var(--color-text-secondary)' }}>PostgreSQL Database</span>
+                <Badge variant={healthData?.capabilities?.databaseConnected ? 'success' : 'error'}>
+                  {healthData?.capabilities?.databaseConnected
+                    ? typeof healthData.databaseLatencyMs === 'number'
+                      ? `Connected · ${healthData.databaseLatencyMs} ms`
+                      : 'Connected'
+                    : 'Unavailable'}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span style={{ color: 'var(--color-text-secondary)' }}>Email Verification</span>
+                <Badge variant={healthData?.capabilities?.emailDeliveryConfigured ? 'success' : 'warning'}>
+                  {healthData?.capabilities?.emailDeliveryConfigured ? 'Configured' : 'Unavailable'}
+                </Badge>
+              </div>
+            </div>
+          )
+        ) : (
+          <p style={{ color: 'var(--color-text-secondary)' }} className="text-[15px] leading-[1.6]">
+            {summary?.body}
+          </p>
+        )}
       </Modal>
     </footer>
   );

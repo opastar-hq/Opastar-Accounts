@@ -147,6 +147,7 @@ export interface PreferencesRepository {
   }>;
   requestDataExport(): Promise<DataExportState>;
   markDataExportReady(): Promise<DataExportState>;
+  downloadDataExport(): Promise<string>;
   generateExportPayload(): string;
   scheduleAccountDeletion(): Promise<AccountDeletionState>;
   cancelAccountDeletion(): Promise<AccountDeletionState>;

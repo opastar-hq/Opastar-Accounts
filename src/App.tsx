@@ -19,7 +19,6 @@ import { ForgotPasswordPage } from './pages/public/ForgotPasswordPage';
 import { RecoverUsernamePage } from './pages/public/RecoverUsernamePage';
 import { ResetPasswordPage } from './pages/public/ResetPasswordPage';
 import { MfaPage } from './pages/public/MfaPage';
-import { PasskeyPage } from './pages/public/PasskeyPage';
 import { SignedOutPage } from './pages/public/SignedOutPage';
 import { AuthorizePage } from './pages/public/AuthorizePage';
 import { ErrorPage } from './pages/public/ErrorPage';
@@ -120,14 +119,7 @@ export default function App() {
                       </PublicAuthRoute>
                     }
                   />
-                  <Route
-                    path="/passkey"
-                    element={
-                      <PublicAuthRoute>
-                        <PasskeyPage />
-                      </PublicAuthRoute>
-                    }
-                  />
+                  <Route path="/passkey" element={<Navigate to="/signin" replace />} />
                   <Route
                     path="/signed-out"
                     element={

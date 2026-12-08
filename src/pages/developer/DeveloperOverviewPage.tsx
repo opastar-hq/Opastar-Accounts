@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Lock,
   CheckCircle2,
-  AlertTriangle,
   Globe,
   RefreshCw,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import { Card } from '../../design/components/Card';
 import { Button } from '../../design/components/Button';
 import { Badge } from '../../design/components/Badge';
 import { Alert } from '../../design/components/Alert';
+import { Skeleton } from '../../design/components/Skeleton';
 import {
   developerClient,
   type DeveloperOverviewData,
@@ -51,10 +51,10 @@ export function DeveloperOverviewPage() {
 
   return (
     <DeveloperLayout
-      title="Ecosystem Applications & OIDC Management"
-      subtitle="Centralized registry for first-party Opastar client applications, PKCE enforcement, and versioned credentials."
+      title="Ecosystem Applications & OIDC"
+      subtitle="Centralized registry for Opastar client applications, PKCE enforcement, and versioned credentials."
       actions={
-        <div className="flex items-center gap-2">
+        <>
           <Button
             variant="secondary"
             size="sm"
@@ -66,209 +66,233 @@ export function DeveloperOverviewPage() {
           </Button>
           <Link to="/developer/apps/new">
             <Button variant="primary" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
-              Register Application
+              Register application
             </Button>
           </Link>
-        </div>
+        </>
       }
     >
       {error && (
         <div className="mb-6">
-          <Alert variant="error" title="Access Error">
+          <Alert variant="error" title="Access error">
             {error}
           </Alert>
         </div>
       )}
 
       {loading && !data ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 animate-pulse">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-28 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border-subtle)]"
-            />
-          ))}
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-28 w-full" rounded="lg" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <Skeleton className="h-72 w-full" rounded="lg" />
+            <Skeleton className="h-72 w-full lg:col-span-2" rounded="lg" />
+          </div>
         </div>
       ) : data ? (
-        <div className="space-y-8">
+        <div className="flex flex-col gap-6">
           {/* Key Metric Counters */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="p-5 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
-                  Total Applications
+            <Card variant="surface" padding="md" className="flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="text-[13px] font-semibold"
+                >
+                  Total applications
                 </span>
-                <Layers className="h-4.5 w-4.5 text-[var(--color-link)]" />
+                <Layers style={{ color: 'var(--color-link)' }} className="h-4.5 w-4.5 shrink-0" />
               </div>
               <div className="mt-4">
-                <div className="text-[28px] font-bold tracking-tight text-[var(--color-text)]">
+                <div className="text-[28px] font-bold tracking-tight tabular-nums">
                   {data.stats.totalApps}
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[12px] text-[var(--color-text-secondary)]">
-                  <span className="text-[var(--color-success)] font-medium">
+                <div
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="mt-1 flex flex-wrap items-center gap-2 text-[12px] tabular-nums"
+                >
+                  <span style={{ color: 'var(--color-success)' }} className="font-semibold">
                     {data.stats.activeApps} Active
                   </span>
-                  <span>•</span>
-                  <span>{data.stats.comingSoonApps} Planned</span>
+                  {data.stats.disabledApps > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>{data.stats.disabledApps} Disabled</span>
+                    </>
+                  )}
                 </div>
               </div>
             </Card>
 
-            <Card className="p-5 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
-                  Confidential Clients
+            <Card variant="surface" padding="md" className="flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="text-[13px] font-semibold"
+                >
+                  Confidential clients
                 </span>
-                <Lock className="h-4.5 w-4.5 text-[var(--color-warning)]" />
+                <Lock style={{ color: 'var(--color-warning)' }} className="h-4.5 w-4.5 shrink-0" />
               </div>
               <div className="mt-4">
-                <div className="text-[28px] font-bold tracking-tight text-[var(--color-text)]">
+                <div className="text-[28px] font-bold tracking-tight tabular-nums">
                   {data.stats.confidentialApps}
                 </div>
-                <div className="mt-1 text-[12px] text-[var(--color-text-secondary)]">
-                  BFF & server-side authentication
+                <div
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="mt-1 text-[12px]"
+                >
+                  Server-side authenticated apps
                 </div>
               </div>
             </Card>
 
-            <Card className="p-5 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
-                  Public Clients
+            <Card variant="surface" padding="md" className="flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="text-[13px] font-semibold"
+                >
+                  Public clients
                 </span>
-                <Globe className="h-4.5 w-4.5 text-[var(--color-link)]" />
+                <Globe style={{ color: 'var(--color-link)' }} className="h-4.5 w-4.5 shrink-0" />
               </div>
               <div className="mt-4">
-                <div className="text-[28px] font-bold tracking-tight text-[var(--color-text)]">
+                <div className="text-[28px] font-bold tracking-tight tabular-nums">
                   {data.stats.publicApps}
                 </div>
-                <div className="mt-1 text-[12px] text-[var(--color-text-secondary)]">
-                  SPA & Native apps (PKCE enforced)
+                <div
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="mt-1 text-[12px]"
+                >
+                  SPA & native apps with PKCE
                 </div>
               </div>
             </Card>
 
-            <Card className="p-5 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
-                  Active Secrets
+            <Card variant="surface" padding="md" className="flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="text-[13px] font-semibold"
+                >
+                  Active secrets
                 </span>
-                <KeyRound className="h-4.5 w-4.5 text-[var(--color-success)]" />
+                <KeyRound style={{ color: 'var(--color-success)' }} className="h-4.5 w-4.5 shrink-0" />
               </div>
               <div className="mt-4">
-                <div className="text-[28px] font-bold tracking-tight text-[var(--color-text)]">
+                <div className="text-[28px] font-bold tracking-tight tabular-nums">
                   {data.stats.activeCredentialsCount}
                 </div>
-                <div className="mt-1 text-[12px] text-[var(--color-text-secondary)]">
+                <div
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="mt-1 text-[12px]"
+                >
                   Argon2id versioned credentials
                 </div>
               </div>
             </Card>
           </div>
 
-          {/* Security Posture & Architecture Guarantee */}
+          {/* Security Posture & Recent Audit Stream */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="p-6 lg:col-span-1 flex flex-col justify-between space-y-4">
+            <Card variant="surface" padding="lg" className="lg:col-span-1 flex flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-[var(--color-success)]" />
-                  <h3 className="text-[16px] font-bold text-[var(--color-text)]">
-                    Security Baseline
-                  </h3>
+                  <ShieldCheck style={{ color: 'var(--color-success)' }} className="h-5 w-5 shrink-0" />
+                  <h2 className="type-h3 text-[18px]">Security baseline</h2>
                 </div>
-                <p className="mt-2 text-[13px] text-[var(--color-text-secondary)]">
-                  Production security guarantees strictly enforced for all ecosystem clients.
+                <p
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  className="mt-1.5 text-[13px] leading-[1.5]"
+                >
+                  Production security guarantees enforced for all registered ecosystem clients.
                 </p>
 
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-start gap-2.5 text-[13px]">
-                    <CheckCircle2 className="h-4 w-4 text-[var(--color-success)] shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold text-[var(--color-text)]">
-                        PKCE S256 Mandatory
-                      </span>
-                      <p className="text-[12px] text-[var(--color-text-secondary)]">
-                        All authorization codes require SHA-256 verifiers.
-                      </p>
+                <div className="mt-4 flex flex-col gap-3">
+                  {[
+                    {
+                      title: 'PKCE S256 mandatory',
+                      desc: 'All authorization codes require SHA-256 verifiers.',
+                    },
+                    {
+                      title: 'Argon2id secret hashing',
+                      desc: 'Plaintext client secrets are never persisted or logged.',
+                    },
+                    {
+                      title: 'Strict exact URIs',
+                      desc: 'Wildcards and URL fragments are rejected.',
+                    },
+                    {
+                      title: 'Owner two-step protection',
+                      desc: 'Console requires verified email and active authenticator MFA.',
+                    },
+                  ].map((rule) => (
+                    <div key={rule.title} className="flex items-start gap-2.5 text-[13px]">
+                      <CheckCircle2
+                        style={{ color: 'var(--color-success)' }}
+                        className="h-4 w-4 shrink-0 mt-0.5"
+                      />
+                      <div>
+                        <span className="font-semibold">{rule.title}</span>
+                        <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px]">
+                          {rule.desc}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 text-[13px]">
-                    <CheckCircle2 className="h-4 w-4 text-[var(--color-success)] shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold text-[var(--color-text)]">
-                        Argon2id Secret Hashing
-                      </span>
-                      <p className="text-[12px] text-[var(--color-text-secondary)]">
-                        Raw credentials never written to disk or logs.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 text-[13px]">
-                    <CheckCircle2 className="h-4 w-4 text-[var(--color-success)] shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold text-[var(--color-text)]">
-                        Strict Exact URIs
-                      </span>
-                      <p className="text-[12px] text-[var(--color-text-secondary)]">
-                        Wildcards and URL fragments are rejected.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 text-[13px]">
-                    <CheckCircle2 className="h-4 w-4 text-[var(--color-success)] shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold text-[var(--color-text)]">
-                        Owner TOTP Protection
-                      </span>
-                      <p className="text-[12px] text-[var(--color-text-secondary)]">
-                        Console requires active session MFA and verified email.
-                      </p>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-[var(--color-border-subtle)]">
+              <div
+                style={{ borderColor: 'var(--color-border-subtle)' }}
+                className="border-t pt-4"
+              >
                 <Link to="/developer/apps">
-                  <Button variant="secondary" className="w-full text-[13px]">
-                    View Registered Clients
+                  <Button variant="secondary" size="sm" fullWidth>
+                    View registered clients
                   </Button>
                 </Link>
               </div>
             </Card>
 
             {/* Recent Audit Stream */}
-            <Card className="p-6 lg:col-span-2 flex flex-col justify-between">
+            <Card variant="surface" padding="lg" className="lg:col-span-2 flex flex-col justify-between gap-4">
               <div>
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div className="flex items-center gap-2">
-                    <FileText className="h-5 w-5 text-[var(--color-link)]" />
-                    <h3 className="text-[16px] font-bold text-[var(--color-text)]">
-                      Recent Developer Activity
-                    </h3>
+                    <FileText style={{ color: 'var(--color-link)' }} className="h-5 w-5 shrink-0" />
+                    <h2 className="type-h3 text-[18px]">Recent developer activity</h2>
                   </div>
                   <Link
                     to="/developer/audit"
-                    className="text-[13px] font-semibold text-[var(--color-link)] hover:underline flex items-center gap-1"
+                    style={{ color: 'var(--color-link)' }}
+                    className="inline-flex items-center gap-1 text-[13px] font-semibold hover:underline"
                   >
                     View all <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
 
                 {data.recentAuditLogs.length === 0 ? (
-                  <div className="py-8 text-center text-[13px] text-[var(--color-text-secondary)]">
+                  <div
+                    style={{ color: 'var(--color-text-secondary)' }}
+                    className="py-8 text-center text-[14px]"
+                  >
                     No developer audit records logged yet.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[var(--color-border-subtle)]">
+                  <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
                     {data.recentAuditLogs.slice(0, 5).map((log) => (
-                      <div key={log.id} className="py-3 flex items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-[12px] font-semibold text-[var(--color-text)]">
+                      <div
+                        key={log.id}
+                        className="py-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[12px] font-semibold break-all">
                               {log.action}
                             </span>
                             {log.targetClientId && (
@@ -277,12 +301,18 @@ export function DeveloperOverviewPage() {
                               </Badge>
                             )}
                           </div>
-                          <div className="text-[12px] text-[var(--color-text-secondary)]">
+                          <div
+                            style={{ color: 'var(--color-text-secondary)' }}
+                            className="text-[12px] break-words"
+                          >
                             By {log.actorName} ({log.actorEmail})
-                            {log.ipAddress ? ` from ${log.ipAddress}` : ''}
+                            {log.ipAddress ? ` · ${log.ipAddress}` : ''}
                           </div>
                         </div>
-                        <div className="text-[12px] text-[var(--color-text-secondary)] whitespace-nowrap shrink-0">
+                        <div
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          className="text-[12px] tabular-nums whitespace-nowrap shrink-0"
+                        >
                           {new Date(log.createdAt).toLocaleString(undefined, {
                             dateStyle: 'short',
                             timeStyle: 'short',
@@ -294,9 +324,14 @@ export function DeveloperOverviewPage() {
                 )}
               </div>
 
-              <div className="pt-4 border-t border-[var(--color-border-subtle)] text-[12px] text-[var(--color-text-secondary)] flex items-center justify-between">
-                <span>Append-only immutable audit trail</span>
-                <span className="font-mono text-[11px]">Audit Table: developer_audit_logs</span>
+              <div
+                style={{
+                  borderColor: 'var(--color-border-subtle)',
+                  color: 'var(--color-text-secondary)',
+                }}
+                className="border-t pt-4 text-[12px]"
+              >
+                Append-only immutable security audit trail
               </div>
             </Card>
           </div>

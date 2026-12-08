@@ -98,8 +98,8 @@ export function DevicesPage() {
               const Icon = DEVICE_ICONS[device.deviceKind];
               return (
                 <Card key={device.id} variant="surface" padding="lg">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       <span
                         style={{
                           backgroundColor: 'var(--color-accent-tint)',
@@ -109,22 +109,22 @@ export function DevicesPage() {
                       >
                         <Icon className="h-5 w-5" />
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-[17px] font-semibold">{device.deviceName}</h2>
+                          <h2 className="text-[17px] font-semibold break-words">{device.deviceName}</h2>
                           {device.isCurrent && (
                             <Badge variant="accent">{copy.thisDeviceBadge}</Badge>
                           )}
                         </div>
                         <p
                           style={{ color: 'var(--color-text-secondary)' }}
-                          className="text-[14px] mt-0.5"
+                          className="text-[14px] mt-0.5 break-words"
                         >
                           {device.os} · {device.browser}
                         </p>
                         <p
                           style={{ color: 'var(--color-text-secondary)' }}
-                          className="text-[13px] mt-1 tabular-nums"
+                          className="text-[13px] mt-1 tabular-nums break-words"
                         >
                           {device.location} · {device.lastActive}
                         </p>
@@ -137,6 +137,7 @@ export function DevicesPage() {
                         size="sm"
                         loading={busyId === device.id}
                         onClick={() => handleSignOutDevice(device)}
+                        className="self-start sm:self-center shrink-0"
                       >
                         {copy.signOutDevice}
                       </Button>

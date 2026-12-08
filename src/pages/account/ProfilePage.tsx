@@ -8,7 +8,6 @@ import { Button } from '../../design/components/Button';
 import { ListRow } from '../../design/components/ListRow';
 import { Modal } from '../../design/components/Modal';
 import { Input } from '../../design/components/Input';
-import { OtpInput } from '../../design/components/OtpInput';
 import { Alert } from '../../design/components/Alert';
 import { ReauthModal } from '../../design/components/ReauthModal';
 import { Skeleton } from '../../design/components/Skeleton';
@@ -47,14 +46,6 @@ export function ProfilePage() {
     startCooldown: startEmailCooldown,
     clearCooldown: clearEmailCooldown,
   } = useResendCooldown('email-change', newEmail);
-
-  // Phone verification modal
-  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
-  const [phoneStep, setPhoneStep] = useState<'input' | 'verify'>('input');
-  const [phoneInput, setPhoneInput] = useState(user?.phone ?? '');
-  const [phoneCode, setPhoneCode] = useState('');
-  const [phoneError, setPhoneError] = useState('');
-  const [phoneSaving, setPhoneSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -192,51 +183,6 @@ export function ProfilePage() {
     }
   };
 
-  const handlePhoneRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPhoneError('');
-    setPhoneSaving(true);
-    try {
-      await backend.verification.requestPhoneVerification(phoneInput);
-      setPhoneStep('verify');
-    } catch (err) {
-      setPhoneError(err instanceof Error ? err.message : 'Enter a valid phone number.');
-    } finally {
-      setPhoneSaving(false);
-    }
-  };
-
-  const handlePhoneVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPhoneError('');
-    setPhoneSaving(true);
-    try {
-      const updated = await backend.verification.confirmPhoneVerification(phoneInput, phoneCode);
-      setSignedInUser(updated);
-      setPhoneModalOpen(false);
-      setPhoneStep('input');
-      setPhoneCode('');
-      showToast('Phone number verified.', 'success');
-    } catch (err) {
-      setPhoneError(err instanceof Error ? err.message : 'Invalid verification code.');
-    } finally {
-      setPhoneSaving(false);
-    }
-  };
-
-  const handleRemovePhone = async () => {
-    setPhoneSaving(true);
-    try {
-      const updated = await backend.verification.removePhone();
-      setSignedInUser(updated);
-      setPhoneModalOpen(false);
-      setPhoneInput('');
-      showToast('Phone number removed.', 'info');
-    } finally {
-      setPhoneSaving(false);
-    }
-  };
-
   return (
     <AccountLayout>
       <div className="flex flex-col gap-6">
@@ -253,22 +199,21 @@ export function ProfilePage() {
               <Skeleton className="h-16 w-full" />
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
             </div>
           ) : (
             <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
               {/* Avatar row */}
-              <div className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 py-4 first:pt-0">
                 <div className="flex items-center gap-4 min-w-0">
                   <Avatar name={user?.name ?? 'Opastar'} src={user?.avatarUrl} size="lg" />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[15px] font-semibold">{copy.photoLabel}</p>
-                    <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
+                    <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] break-words">
                       {copy.photoDescription}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -336,32 +281,15 @@ export function ProfilePage() {
                 }
               />
 
-              {/* Optional Phone */}
-              <ListRow
-                icon={<Phone className="h-4.5 w-4.5" />}
-                title={copy.phoneLabel}
-                meta={
-                  user?.phone ? (
-                    <Badge variant="success">Verified</Badge>
-                  ) : null
-                }
-                subtitle={user?.phone ?? copy.phoneEmpty}
-                trailing={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setPhoneInput(user?.phone ?? '');
-                      setPhoneStep('input');
-                      setPhoneError('');
-                      setPhoneCode('');
-                      setPhoneModalOpen(true);
-                    }}
-                  >
-                    {user?.phone ? copy.editAction : copy.addAction}
-                  </Button>
-                }
-              />
+              {/* Show phone only if already recorded on the account */}
+              {user?.phone && (
+                <ListRow
+                  icon={<Phone className="h-4.5 w-4.5" />}
+                  title={copy.phoneLabel}
+                  meta={<Badge variant="success">Verified</Badge>}
+                  subtitle={user.phone}
+                />
+              )}
             </div>
           )}
         </Card>
@@ -508,63 +436,6 @@ export function ProfilePage() {
                   Confirm email
                 </Button>
               </div>
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      {/* Phone Modal */}
-      <Modal
-        open={phoneModalOpen}
-        onClose={() => setPhoneModalOpen(false)}
-        title={phoneStep === 'input' ? 'Recovery phone number' : 'Verify phone number'}
-        description={
-          phoneStep === 'input'
-            ? 'Optional phone number used only for account recovery notifications.'
-            : `Enter the 6-digit SMS code sent to ${phoneInput}.`
-        }
-      >
-        {phoneStep === 'input' ? (
-          <form onSubmit={handlePhoneRequest} className="flex flex-col gap-4">
-            {phoneError && <Alert variant="error">{phoneError}</Alert>}
-            <Input
-              type="tel"
-              label="Phone number"
-              placeholder="+1 (415) 555-0194"
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              autoComplete="tel"
-              autoFocus
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              {user?.phone ? (
-                <Button variant="danger" size="sm" onClick={handleRemovePhone} loading={phoneSaving}>
-                  Remove phone
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div className="flex gap-3">
-                <Button variant="secondary" onClick={() => setPhoneModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" loading={phoneSaving}>
-                  Send SMS code
-                </Button>
-              </div>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handlePhoneVerify} className="flex flex-col gap-4">
-            {phoneError && <Alert variant="error">{phoneError}</Alert>}
-            <OtpInput label="SMS code" value={phoneCode} onChange={setPhoneCode} autoFocus />
-            <div className="flex justify-end gap-3 pt-2">
-              <Button variant="secondary" onClick={() => setPhoneStep('input')}>
-                Back
-              </Button>
-              <Button type="submit" variant="primary" loading={phoneSaving}>
-                Verify phone
-              </Button>
             </div>
           </form>
         )}

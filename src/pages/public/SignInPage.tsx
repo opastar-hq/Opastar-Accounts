@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, Fingerprint, User } from 'lucide-react';
+import { ChevronDown, User } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Input } from '../../design/components/Input';
 import { PasswordInput } from '../../design/components/PasswordInput';
@@ -353,42 +353,6 @@ export function SignInPage() {
             </div>
           </form>
         )}
-
-        <div className="flex items-center gap-3 pt-1">
-          <span
-            style={{ backgroundColor: 'var(--color-border-subtle)' }}
-            className="h-px flex-1"
-          />
-          <span
-            style={{ color: 'var(--color-text-secondary)' }}
-            className="text-[13px]"
-          >
-            or
-          </span>
-          <span
-            style={{ backgroundColor: 'var(--color-border-subtle)' }}
-            className="h-px flex-1"
-          />
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              const rawFrom = extractRawReturnPath(location);
-              navigate('/passkey', { state: rawFrom ? { from: rawFrom } : undefined });
-            }}
-            style={{
-              backgroundColor: 'transparent',
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-text)',
-            }}
-            className="opastar-transition inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-full border px-5 py-2.5 text-[15px] font-medium hover:border-[var(--color-accent)] hover:bg-[var(--color-border-subtle)] cursor-pointer"
-          >
-            <Fingerprint className="h-4.5 w-4.5 shrink-0" />
-            <span>{copy.passkeyButton}</span>
-          </button>
-        </div>
       </div>
     </PublicAuthLayout>
   );

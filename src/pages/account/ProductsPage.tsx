@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, NotebookPen, Wallet } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { AccountLayout } from '../../layouts/AccountLayout';
 import { Card } from '../../design/components/Card';
 import { Badge } from '../../design/components/Badge';
 import { Button } from '../../design/components/Button';
 import { Modal } from '../../design/components/Modal';
 import { Skeleton } from '../../design/components/Skeleton';
+import { ProductIcon } from '../../design/components/ProductIcon';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
 import { useBackend } from '../../lib/useBackend';
@@ -85,7 +86,6 @@ export function ProductsPage() {
         ) : (
           <div className="flex flex-col gap-4">
             {products.map((product) => {
-              const Icon = product.id === 'kespend' ? Wallet : NotebookPen;
               const badgeVariant =
                 product.status === 'Active'
                   ? 'success'
@@ -95,38 +95,34 @@ export function ProductsPage() {
 
               return (
                 <Card key={product.id} variant="surface" padding="lg">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <span
-                        style={{
-                          backgroundColor: 'var(--color-accent-tint)',
-                          color: 'var(--color-link)',
-                        }}
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px]"
-                      >
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
+                      <ProductIcon productId={product.id} domain={product.domain} />
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-[18px] font-semibold">{product.name}</h2>
+                          <h2 className="text-[17px] sm:text-[18px] font-semibold break-words">
+                            {product.name}
+                          </h2>
                           <Badge variant={badgeVariant}>{product.status}</Badge>
                         </div>
                         <p
                           style={{ color: 'var(--color-text-secondary)' }}
-                          className="text-[13px] mt-0.5"
+                          className="text-[13px] mt-0.5 tabular-nums break-words"
                         >
                           {product.domain} · Last used: {product.lastUsed}
                         </p>
-                        <p
-                          style={{ color: 'var(--color-text-secondary)' }}
-                          className="text-[14px] mt-2"
-                        >
-                          {product.description}
-                        </p>
+                        {product.description && (
+                          <p
+                            style={{ color: 'var(--color-text-secondary)' }}
+                            className="text-[14px] leading-[1.5] mt-2 break-words"
+                          >
+                            {product.description}
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:pt-0.5">
                       {product.status === 'Active' && (
                         <>
                           <a href={product.href} target="_blank" rel="noopener noreferrer">

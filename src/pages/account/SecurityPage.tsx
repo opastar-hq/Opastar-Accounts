@@ -1,15 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Check,
   Copy,
   Download,
-  Fingerprint,
-  KeyRound,
   Lock,
-  Pencil,
-  QrCode,
   ShieldCheck,
-  Trash2,
 } from 'lucide-react';
 import { AccountLayout } from '../../layouts/AccountLayout';
 import { Card } from '../../design/components/Card';
@@ -17,7 +13,6 @@ import { Badge } from '../../design/components/Badge';
 import { Button } from '../../design/components/Button';
 import { ListRow } from '../../design/components/ListRow';
 import { Modal } from '../../design/components/Modal';
-import { Input } from '../../design/components/Input';
 import { PasswordInput } from '../../design/components/PasswordInput';
 import { OtpInput } from '../../design/components/OtpInput';
 import { Alert } from '../../design/components/Alert';
@@ -26,7 +21,7 @@ import { Skeleton } from '../../design/components/Skeleton';
 import { useToast } from '../../design/components/Toast';
 import { contentEn } from '../../content/content.en';
 import { useBackend } from '../../lib/useBackend';
-import { PasskeyItem, SecurityState } from '../../services/types';
+import { SecurityState } from '../../services/types';
 import { evaluatePasswordStrength } from '../../services/registrationValidation';
 
 export function SecurityPage() {
@@ -41,7 +36,6 @@ export function SecurityPage() {
   const [reauthAction, setReauthAction] = useState<
     | null
     | { type: 'password' }
-    | { type: 'remove-passkey'; passkey: PasskeyItem }
     | { type: 'disable-mfa' }
   >(null);
 
@@ -55,6 +49,7 @@ export function SecurityPage() {
   // MFA setup modal
   const [mfaModalOpen, setMfaModalOpen] = useState(false);
   const [mfaSecret, setMfaSecret] = useState('');
+  const [mfaQrDataUrl, setMfaQrDataUrl] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [mfaError, setMfaError] = useState('');
   const [mfaSaving, setMfaSaving] = useState(false);
@@ -62,12 +57,7 @@ export function SecurityPage() {
   // Backup codes modal
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
-
-  // Passkey add/rename modals
-  const [addPasskeyOpen, setAddPasskeyOpen] = useState(false);
-  const [passkeyNameInput, setPasskeyNameInput] = useState('');
-  const [passkeySaving, setPasskeySaving] = useState(false);
-  const [renamePasskeyTarget, setRenamePasskeyTarget] = useState<PasskeyItem | null>(null);
+  const [regeneratingCodes, setRegeneratingCodes] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -111,11 +101,28 @@ export function SecurityPage() {
   };
 
   const openMfaSetup = async () => {
-    const setup = await backend.security.startMfaSetup();
-    setMfaSecret(setup.secretKey);
-    setMfaCode('');
-    setMfaError('');
-    setMfaModalOpen(true);
+    try {
+      const setup = await backend.security.startMfaSetup();
+      setMfaSecret(setup.secretKey);
+      setMfaCode('');
+      setMfaError('');
+      try {
+        const dataUrl = await QRCode.toDataURL(setup.otpauthUri, {
+          width: 240,
+          margin: 1,
+          color: {
+            dark: '#031726',
+            light: '#ffffff',
+          },
+        });
+        setMfaQrDataUrl(dataUrl);
+      } catch {
+        setMfaQrDataUrl('');
+      }
+      setMfaModalOpen(true);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to start authenticator setup.', 'error');
+    }
   };
 
   const handleConfirmMfa = async (e: React.FormEvent) => {
@@ -162,38 +169,6 @@ export function SecurityPage() {
     showToast('Backup codes downloaded.', 'info');
   };
 
-  const handleAddPasskey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasskeySaving(true);
-    try {
-      const updatedPasskeys = await backend.security.addPasskey(passkeyNameInput);
-      setState((prev) => (prev ? { ...prev, passkeys: updatedPasskeys } : prev));
-      setAddPasskeyOpen(false);
-      setPasskeyNameInput('');
-      showToast('Passkey registered.', 'success');
-    } finally {
-      setPasskeySaving(false);
-    }
-  };
-
-  const handleRenamePasskey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!renamePasskeyTarget) return;
-    setPasskeySaving(true);
-    try {
-      const updatedPasskeys = await backend.security.renamePasskey(
-        renamePasskeyTarget.id,
-        passkeyNameInput
-      );
-      setState((prev) => (prev ? { ...prev, passkeys: updatedPasskeys } : prev));
-      setRenamePasskeyTarget(null);
-      setPasskeyNameInput('');
-      showToast('Passkey renamed.', 'success');
-    } finally {
-      setPasskeySaving(false);
-    }
-  };
-
   const handleVerifiedReauth = async () => {
     const action = reauthAction;
     setReauthAction(null);
@@ -204,10 +179,6 @@ export function SecurityPage() {
       setConfirmPassword('');
       setPasswordError('');
       setPasswordModalOpen(true);
-    } else if (action.type === 'remove-passkey') {
-      const updated = await backend.security.removePasskey(action.passkey.id);
-      setState((prev) => (prev ? { ...prev, passkeys: updated } : prev));
-      showToast(`Removed passkey "${action.passkey.name}".`, 'info');
     } else if (action.type === 'disable-mfa') {
       const updated = await backend.security.disableMfa();
       setState(updated);
@@ -293,80 +264,6 @@ export function SecurityPage() {
           )}
         </Card>
 
-        {/* Passkeys Card */}
-        <Card variant="surface" padding="lg">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <div>
-              <h2 className="type-h3 text-[19px]">{copy.passkeysTitle}</h2>
-              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
-                Sign in faster with biometrics or hardware security keys.
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<KeyRound className="h-3.5 w-3.5" />}
-              onClick={() => {
-                setPasskeyNameInput('');
-                setAddPasskeyOpen(true);
-              }}
-            >
-              {copy.addPasskeyButton}
-            </Button>
-          </div>
-
-          {loading || !state ? (
-            <Skeleton className="h-16 w-full" />
-          ) : state.passkeys.length === 0 ? (
-            <div
-              style={{
-                backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-card-border)',
-              }}
-              className="rounded-[14px] border p-5 text-center"
-            >
-              <p className="text-[15px] font-semibold">No passkeys registered</p>
-              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] mt-1">
-                Add a passkey on this device for phishing-resistant sign-in.
-              </p>
-            </div>
-          ) : (
-            <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
-              {state.passkeys.map((pk) => (
-                <ListRow
-                  key={pk.id}
-                  icon={<Fingerprint className="h-4.5 w-4.5" />}
-                  title={pk.name}
-                  subtitle={`${pk.deviceType} · Created ${pk.createdAt} · Last used ${pk.lastUsedAt}`}
-                  trailing={
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="text"
-                        size="sm"
-                        aria-label={`Rename ${pk.name}`}
-                        onClick={() => {
-                          setRenamePasskeyTarget(pk);
-                          setPasskeyNameInput(pk.name);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="text"
-                        size="sm"
-                        aria-label={`Remove ${pk.name}`}
-                        onClick={() => setReauthAction({ type: 'remove-passkey', passkey: pk })}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-[var(--color-error)]" />
-                      </Button>
-                    </div>
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </Card>
-
         {/* Recent Security Activity */}
         <Card variant="surface" padding="lg">
           <h2 className="type-h3 text-[19px] mb-3">{copy.activityTitle}</h2>
@@ -381,63 +278,94 @@ export function SecurityPage() {
               No recent security events recorded.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr
-                    style={{
-                      color: 'var(--color-text-secondary)',
-                      borderColor: 'var(--color-border-subtle)',
-                    }}
-                    className="border-b text-[12px] font-semibold"
-                  >
-                    <th className="py-2.5 pr-4">Event</th>
-                    <th className="py-2.5 pr-4">Date</th>
-                    <th className="py-2.5 pr-4">Device</th>
-                    <th className="py-2.5 pr-4">Location</th>
-                    <th className="py-2.5 text-right">Outcome</th>
-                  </tr>
-                </thead>
-                <tbody style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
-                  {state.recentActivity.map((evt) => (
-                    <tr key={evt.id} className="text-[14px]">
-                      <td className="py-3 pr-4 font-semibold whitespace-nowrap">{evt.action}</td>
-                      <td
-                        style={{ color: 'var(--color-text-secondary)' }}
-                        className="py-3 pr-4 tabular-nums whitespace-nowrap"
+            <>
+              {/* Mobile stacked activity list */}
+              <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y md:hidden">
+                {state.recentActivity.map((evt) => (
+                  <div key={evt.id} className="flex flex-col gap-1.5 py-3.5 first:pt-1 last:pb-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[14px] font-semibold break-words">{evt.action}</span>
+                      <Badge
+                        variant={
+                          evt.outcome === 'Success'
+                            ? 'success'
+                            : evt.outcome === 'Blocked'
+                            ? 'error'
+                            : 'warning'
+                        }
                       >
-                        {evt.date}
-                      </td>
-                      <td
-                        style={{ color: 'var(--color-text-secondary)' }}
-                        className="py-3 pr-4 whitespace-nowrap"
-                      >
-                        {evt.device}
-                      </td>
-                      <td
-                        style={{ color: 'var(--color-text-secondary)' }}
-                        className="py-3 pr-4 whitespace-nowrap"
-                      >
-                        {evt.location}
-                      </td>
-                      <td className="py-3 text-right whitespace-nowrap">
-                        <Badge
-                          variant={
-                            evt.outcome === 'Success'
-                              ? 'success'
-                              : evt.outcome === 'Blocked'
-                              ? 'error'
-                              : 'warning'
-                          }
-                        >
-                          {evt.outcome}
-                        </Badge>
-                      </td>
+                        {evt.outcome}
+                      </Badge>
+                    </div>
+                    <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px] tabular-nums">
+                      {evt.date} · {evt.device}
+                    </p>
+                    <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px] break-words">
+                      {evt.location}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr
+                      style={{
+                        color: 'var(--color-text-secondary)',
+                        borderColor: 'var(--color-border-subtle)',
+                      }}
+                      className="border-b text-[12px] font-semibold"
+                    >
+                      <th className="py-2.5 pr-4">Event</th>
+                      <th className="py-2.5 pr-4">Date</th>
+                      <th className="py-2.5 pr-4">Device</th>
+                      <th className="py-2.5 pr-4">Location</th>
+                      <th className="py-2.5 text-right">Outcome</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
+                    {state.recentActivity.map((evt) => (
+                      <tr key={evt.id} className="text-[14px]">
+                        <td className="py-3 pr-4 font-semibold whitespace-nowrap">{evt.action}</td>
+                        <td
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          className="py-3 pr-4 tabular-nums whitespace-nowrap"
+                        >
+                          {evt.date}
+                        </td>
+                        <td
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          className="py-3 pr-4 whitespace-nowrap"
+                        >
+                          {evt.device}
+                        </td>
+                        <td
+                          style={{ color: 'var(--color-text-secondary)' }}
+                          className="py-3 pr-4 whitespace-nowrap"
+                        >
+                          {evt.location}
+                        </td>
+                        <td className="py-3 text-right whitespace-nowrap">
+                          <Badge
+                            variant={
+                              evt.outcome === 'Success'
+                                ? 'success'
+                                : evt.outcome === 'Blocked'
+                                ? 'error'
+                                : 'warning'
+                            }
+                          >
+                            {evt.outcome}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Card>
       </div>
@@ -495,19 +423,25 @@ export function SecurityPage() {
 
           <div
             style={{
-              backgroundColor: 'var(--color-surface)',
+              backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-card-border)',
             }}
             className="flex flex-col items-center gap-3 rounded-[16px] border p-4"
           >
-            <div className="flex h-36 w-36 items-center justify-center rounded-[12px] bg-white p-3 text-[#1d1d1f]">
-              <QrCode className="h-28 w-28 stroke-[1.5]" />
-            </div>
-            <div className="text-center">
+            {mfaQrDataUrl ? (
+              <div className="flex h-40 w-40 items-center justify-center rounded-[12px] bg-white p-2 shadow-xs">
+                <img
+                  src={mfaQrDataUrl}
+                  alt="Authenticator QR code"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            ) : null}
+            <div className="text-center w-full">
               <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px]">
                 Manual setup key
               </p>
-              <code className="text-[14px] font-semibold tracking-wider select-all">
+              <code className="block mt-1 text-[14px] font-semibold tracking-wider select-all break-all">
                 {mfaSecret}
               </code>
             </div>
@@ -540,7 +474,7 @@ export function SecurityPage() {
         <div className="flex flex-col gap-4">
           <div
             style={{
-              backgroundColor: 'var(--color-surface)',
+              backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-card-border)',
             }}
             className="grid grid-cols-2 gap-2.5 rounded-[14px] border p-4"
@@ -548,7 +482,7 @@ export function SecurityPage() {
             {state?.backupCodes.map((code) => (
               <code
                 key={code}
-                className="tabular-nums text-center text-[15px] font-semibold tracking-wider py-1"
+                className="tabular-nums text-center text-[14px] sm:text-[15px] font-semibold tracking-wider py-1"
               >
                 {code}
               </code>
@@ -577,66 +511,22 @@ export function SecurityPage() {
             <Button
               variant="text"
               size="sm"
+              loading={regeneratingCodes}
               onClick={async () => {
-                const updated = await backend.security.regenerateBackupCodes();
-                setState(updated);
-                showToast('New backup codes generated.', 'success');
+                setRegeneratingCodes(true);
+                try {
+                  const updated = await backend.security.regenerateBackupCodes();
+                  setState(updated);
+                  showToast('New backup codes generated.', 'success');
+                } finally {
+                  setRegeneratingCodes(false);
+                }
               }}
             >
               Regenerate codes
             </Button>
           </div>
         </div>
-      </Modal>
-
-      {/* Add Passkey Modal */}
-      <Modal
-        open={addPasskeyOpen}
-        onClose={() => setAddPasskeyOpen(false)}
-        title="Register a new passkey"
-        description="Give this passkey a recognizable label so you know which device holds it."
-      >
-        <form onSubmit={handleAddPasskey} className="flex flex-col gap-4">
-          <Input
-            label="Passkey name"
-            placeholder="e.g. Work MacBook Pro"
-            value={passkeyNameInput}
-            onChange={(e) => setPasskeyNameInput(e.target.value)}
-            autoFocus
-          />
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" onClick={() => setAddPasskeyOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={passkeySaving}>
-              Create passkey
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Rename Passkey Modal */}
-      <Modal
-        open={Boolean(renamePasskeyTarget)}
-        onClose={() => setRenamePasskeyTarget(null)}
-        title="Rename passkey"
-      >
-        <form onSubmit={handleRenamePasskey} className="flex flex-col gap-4">
-          <Input
-            label="Passkey name"
-            value={passkeyNameInput}
-            onChange={(e) => setPasskeyNameInput(e.target.value)}
-            autoFocus
-          />
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" onClick={() => setRenamePasskeyTarget(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={passkeySaving}>
-              Save
-            </Button>
-          </div>
-        </form>
       </Modal>
     </AccountLayout>
   );

@@ -45,6 +45,15 @@ export const productTheme: ProductTheme = {
   },
   ecosystem: [
     {
+      id: 'opastar-web',
+      name: 'Opastar',
+      domain: 'opastar.com',
+      href: 'https://opastar.com',
+      tagline: 'Opastar ecosystem home and product portal',
+      status: 'Active',
+      category: 'Platform',
+    },
+    {
       id: 'kespend',
       name: 'kespend',
       domain: 'kespend.opastar.com',
@@ -52,15 +61,6 @@ export const productTheme: ProductTheme = {
       tagline: 'Calm personal finance & expense clarity',
       status: 'Active',
       category: 'Personal Finance',
-    },
-    {
-      id: 'opastar-drive',
-      name: 'Opastar Notes',
-      domain: 'notes.opastar.com',
-      href: 'https://opastar.com/products',
-      tagline: 'Quiet, fast workspace for personal writing',
-      status: 'Coming soon',
-      category: 'Productivity',
     },
   ],
 };
