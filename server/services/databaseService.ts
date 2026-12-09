@@ -67,6 +67,8 @@ export class DatabaseService {
         max: isServerless ? 5 : 15,
         idleTimeoutMillis: isServerless ? 20_000 : 30_000,
         connectionTimeoutMillis: 10_000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
       });
 
       this.pool.on('error', (err) => {

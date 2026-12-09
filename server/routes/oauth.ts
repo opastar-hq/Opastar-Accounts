@@ -130,7 +130,7 @@ export function createOAuthRouter(deps: {
   // ---------------------------------------------------------------------------
   router.get('/.well-known/openid-configuration', (_req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     res.status(200).json(oidcService.getDiscoveryDocument());
   });
 
@@ -139,7 +139,7 @@ export function createOAuthRouter(deps: {
   // ---------------------------------------------------------------------------
   router.get('/oauth/jwks', async (_req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     try {
       const jwks = await oidcService.getJwks();
       res.status(200).json(jwks);
@@ -155,18 +155,25 @@ export function createOAuthRouter(deps: {
     setNoStoreHeaders(res);
 
     let validated: ValidatedAuthorizeParams;
+    let session: Awaited<ReturnType<typeof oidcService.resolveAuthenticatedSessionFromRequest>>;
     try {
-      validated = await oidcService.validateAuthorizeParams({
-        clientId: req.query.client_id,
-        redirectUri: req.query.redirect_uri,
-        responseType: req.query.response_type,
-        scope: req.query.scope,
-        state: req.query.state,
-        codeChallenge: req.query.code_challenge,
-        codeChallengeMethod: req.query.code_challenge_method,
-        nonce: req.query.nonce,
-        prompt: req.query.prompt,
-      });
+      const sessionPromise = oidcService
+        .resolveAuthenticatedSessionFromRequest(req)
+        .catch(() => null);
+      [validated, session] = await Promise.all([
+        oidcService.validateAuthorizeParams({
+          clientId: req.query.client_id,
+          redirectUri: req.query.redirect_uri,
+          responseType: req.query.response_type,
+          scope: req.query.scope,
+          state: req.query.state,
+          codeChallenge: req.query.code_challenge,
+          codeChallengeMethod: req.query.code_challenge_method,
+          nonce: req.query.nonce,
+          prompt: req.query.prompt,
+        }),
+        sessionPromise,
+      ]);
     } catch (error) {
       if (
         error instanceof OAuthProtocolError &&
@@ -188,8 +195,6 @@ export function createOAuthRouter(deps: {
     }
 
     try {
-      const session = await oidcService.resolveAuthenticatedSessionFromRequest(req);
-
       if (!session || validated.prompt === 'login') {
         if (validated.prompt === 'none') {
           res.redirect(
@@ -233,12 +238,12 @@ export function createOAuthRouter(deps: {
         return;
       }
 
-      const { accessBlocked, hasSufficientConsent } =
-        await oidcService.checkUserAccessAndConsent({
-          userId: session.userId,
-          clientDbId: validated.client.id,
-          requestedScopes: validated.scopes,
-        });
+      const accessCheck = await oidcService.checkUserAccessAndConsent({
+        userId: session.userId,
+        clientDbId: validated.client.id,
+        requestedScopes: validated.scopes,
+      });
+      const { accessBlocked, hasSufficientConsent } = accessCheck;
 
       if (accessBlocked) {
         res.redirect(
@@ -280,6 +285,7 @@ export function createOAuthRouter(deps: {
         sessionId: session.sessionId,
         grantConsent: !hasSufficientConsent && validated.client.isFirstParty,
         req,
+        precheckedAccess: accessCheck,
       });
       res.redirect(302, redirectUrl);
     } catch (error) {

@@ -7,6 +7,7 @@ import {
   hmacSha256Hex,
   signEdDsaJwt,
   verifyEdDsaJwt,
+  verifyPasswordArgon2id,
   verifyPkceS256,
   VersionedAesGcmEncryptor,
 } from './cryptoService.ts';
@@ -138,8 +139,49 @@ export function buildOAuthRedirectUrl(
   return url.toString();
 }
 
+const CLIENT_CACHE_TTL_MS = 15_000;
+const SIGNING_KEY_CACHE_TTL_MS = 5 * 60 * 1000;
+const JWKS_CACHE_TTL_MS = 60_000;
+const MAX_VERIFIED_SECRET_CACHE_ENTRIES = 256;
+
+export interface AccessAndConsentCheckResult {
+  accessBlocked: boolean;
+  hasSufficientConsent: boolean;
+  hasAccessRecord: boolean;
+  existingConsentStatus: string | null;
+  existingGrantedScopes: string[];
+}
+
 export class OidcService {
   private readonly encryptor: VersionedAesGcmEncryptor;
+  private cachedDiscoveryDocument: Record<string, unknown> | null = null;
+  private cachedActiveKey: {
+    kid: string;
+    privateKeyPem: string;
+    publicJwk: Record<string, unknown>;
+    expiresAtMs: number;
+    cachedAtMs: number;
+  } | null = null;
+  private cachedJwks: {
+    keys: Array<Record<string, unknown>>;
+    cachedAtMs: number;
+  } | null = null;
+  private readonly publicKeyByKidCache = new Map<
+    string,
+    {
+      status: string;
+      publicJwk: Record<string, unknown>;
+      cachedAtMs: number;
+    }
+  >();
+  private readonly activeClientCache = new Map<
+    string,
+    {
+      client: ValidatedAuthorizeParams['client'];
+      cachedAtMs: number;
+    }
+  >();
+  private readonly verifiedSecretCache = new Set<string>();
 
   constructor(
     private readonly config: ServerConfig,
@@ -171,9 +213,26 @@ export class OidcService {
     return this.config.oidcIssuer.replace(/\/+$/, '');
   }
 
+  private computeVerifiedSecretCacheKey(secretHash: string, rawSecret: string): string {
+    return hmacSha256Hex(this.config.sessionSecret, `client_secret:${secretHash}\0${rawSecret}`);
+  }
+
+  private rememberVerifiedSecret(cacheKey: string): void {
+    if (this.verifiedSecretCache.size >= MAX_VERIFIED_SECRET_CACHE_ENTRIES) {
+      const oldest = this.verifiedSecretCache.values().next().value;
+      if (oldest) {
+        this.verifiedSecretCache.delete(oldest);
+      }
+    }
+    this.verifiedSecretCache.add(cacheKey);
+  }
+
   getDiscoveryDocument(): Record<string, unknown> {
+    if (this.cachedDiscoveryDocument) {
+      return this.cachedDiscoveryDocument;
+    }
     const issuer = this.getIssuer();
-    return {
+    this.cachedDiscoveryDocument = {
       issuer,
       authorization_endpoint: `${issuer}/oauth/authorize`,
       token_endpoint: `${issuer}/oauth/token`,
@@ -207,6 +266,7 @@ export class OidcService {
         'email_verified',
       ],
     };
+    return this.cachedDiscoveryDocument;
   }
 
   async getOrCreateActiveSigningKey(): Promise<{
@@ -215,6 +275,20 @@ export class OidcService {
     publicJwk: Record<string, unknown>;
   }> {
     this.ensureDb();
+
+    const nowMs = Date.now();
+    if (
+      this.cachedActiveKey &&
+      nowMs < this.cachedActiveKey.expiresAtMs &&
+      nowMs - this.cachedActiveKey.cachedAtMs < SIGNING_KEY_CACHE_TTL_MS
+    ) {
+      return {
+        kid: this.cachedActiveKey.kid,
+        privateKeyPem: this.cachedActiveKey.privateKeyPem,
+        publicJwk: this.cachedActiveKey.publicJwk,
+      };
+    }
+
     const prisma = this.databaseService.getClient();
     const now = new Date();
 
@@ -231,11 +305,17 @@ export class OidcService {
         existing.privateKeyEncrypted,
         `oidc:${existing.kid}`
       );
-      return {
+      const resolved = {
         kid: existing.kid,
         privateKeyPem,
         publicJwk: existing.publicJwk as Record<string, unknown>,
       };
+      this.cachedActiveKey = {
+        ...resolved,
+        expiresAtMs: existing.expiresAt.getTime(),
+        cachedAtMs: Date.now(),
+      };
+      return resolved;
     }
 
     const material = generateEd25519OidcKeyPair();
@@ -243,6 +323,7 @@ export class OidcService {
       material.privateKeyPem,
       `oidc:${material.kid}`
     );
+    const expiresAt = new Date(now.getTime() + OIDC_SIGNING_KEY_TTL_MS);
 
     try {
       await prisma.oidcSigningKey.create({
@@ -253,14 +334,21 @@ export class OidcService {
           privateKeyEncrypted: encryptedPrivate,
           status: 'active',
           activatedAt: now,
-          expiresAt: new Date(now.getTime() + OIDC_SIGNING_KEY_TTL_MS),
+          expiresAt,
         },
       });
-      return {
+      const resolved = {
         kid: material.kid,
         privateKeyPem: material.privateKeyPem,
         publicJwk: material.publicJwk,
       };
+      this.cachedActiveKey = {
+        ...resolved,
+        expiresAtMs: expiresAt.getTime(),
+        cachedAtMs: Date.now(),
+      };
+      this.cachedJwks = null;
+      return resolved;
     } catch {
       const retry = await prisma.oidcSigningKey.findFirst({
         where: {
@@ -276,7 +364,7 @@ export class OidcService {
           'Unable to initialize OIDC signing key.'
         );
       }
-      return {
+      const resolved = {
         kid: retry.kid,
         privateKeyPem: this.encryptor.decrypt(
           retry.privateKeyEncrypted,
@@ -284,11 +372,23 @@ export class OidcService {
         ),
         publicJwk: retry.publicJwk as Record<string, unknown>,
       };
+      this.cachedActiveKey = {
+        ...resolved,
+        expiresAtMs: retry.expiresAt.getTime(),
+        cachedAtMs: Date.now(),
+      };
+      return resolved;
     }
   }
 
   async getJwks(): Promise<{ keys: Array<Record<string, unknown>> }> {
     this.ensureDb();
+
+    const nowMs = Date.now();
+    if (this.cachedJwks && nowMs - this.cachedJwks.cachedAtMs < JWKS_CACHE_TTL_MS) {
+      return { keys: this.cachedJwks.keys };
+    }
+
     const prisma = this.databaseService.getClient();
 
     let rows = await prisma.oidcSigningKey.findMany({
@@ -323,33 +423,20 @@ export class OidcService {
       });
     }
 
-    return {
-      keys: rows.map((row) => row.publicJwk as Record<string, unknown>),
-    };
+    const keys = rows.map((row) => row.publicJwk as Record<string, unknown>);
+    this.cachedJwks = { keys, cachedAtMs: Date.now() };
+    return { keys };
   }
 
-  async validateAuthorizeParams(rawParams: {
-    clientId?: unknown;
-    redirectUri?: unknown;
-    responseType?: unknown;
-    scope?: unknown;
-    state?: unknown;
-    codeChallenge?: unknown;
-    codeChallengeMethod?: unknown;
-    nonce?: unknown;
-    prompt?: unknown;
-  }): Promise<ValidatedAuthorizeParams> {
-    this.ensureDb();
-    const prisma = this.databaseService.getClient();
-
-    const clientId = typeof rawParams.clientId === 'string' ? rawParams.clientId.trim() : '';
-    const redirectUri =
-      typeof rawParams.redirectUri === 'string' ? rawParams.redirectUri.trim() : '';
-
-    if (!clientId) {
-      throw new OAuthProtocolError(400, 'invalid_request', 'Missing client_id parameter.');
+  private async getActiveAuthorizeClient(
+    clientId: string
+  ): Promise<ValidatedAuthorizeParams['client'] | null> {
+    const cached = this.activeClientCache.get(clientId);
+    if (cached && Date.now() - cached.cachedAtMs < CLIENT_CACHE_TTL_MS) {
+      return cached.client;
     }
 
+    const prisma = this.databaseService.getClient();
     const client = await prisma.oAuthClient.findUnique({
       where: { clientId },
       select: {
@@ -370,6 +457,61 @@ export class OidcService {
     });
 
     if (!client || client.status !== 'active') {
+      this.activeClientCache.delete(clientId);
+      return null;
+    }
+
+    if (this.activeClientCache.size >= 256) {
+      const oldestKey = this.activeClientCache.keys().next().value;
+      if (oldestKey) this.activeClientCache.delete(oldestKey);
+    }
+
+    const normalizedClient: ValidatedAuthorizeParams['client'] = {
+      id: client.id,
+      clientId: client.clientId,
+      clientType: client.clientType,
+      name: client.name,
+      domain: client.domain,
+      href: client.href,
+      description: client.description,
+      isFirstParty: client.isFirstParty,
+      requirePkce: client.requirePkce,
+      allowedScopes: client.allowedScopes,
+      redirectUris: client.redirectUris,
+      domainVerifiedAt: client.domainVerifiedAt,
+    };
+
+    this.activeClientCache.set(clientId, {
+      client: normalizedClient,
+      cachedAtMs: Date.now(),
+    });
+    return normalizedClient;
+  }
+
+  async validateAuthorizeParams(rawParams: {
+    clientId?: unknown;
+    redirectUri?: unknown;
+    responseType?: unknown;
+    scope?: unknown;
+    state?: unknown;
+    codeChallenge?: unknown;
+    codeChallengeMethod?: unknown;
+    nonce?: unknown;
+    prompt?: unknown;
+  }): Promise<ValidatedAuthorizeParams> {
+    this.ensureDb();
+
+    const clientId = typeof rawParams.clientId === 'string' ? rawParams.clientId.trim() : '';
+    const redirectUri =
+      typeof rawParams.redirectUri === 'string' ? rawParams.redirectUri.trim() : '';
+
+    if (!clientId) {
+      throw new OAuthProtocolError(400, 'invalid_request', 'Missing client_id parameter.');
+    }
+
+    const client = await this.getActiveAuthorizeClient(clientId);
+
+    if (!client) {
       throw new OAuthProtocolError(
         400,
         'unauthorized_client',
@@ -579,10 +721,7 @@ export class OidcService {
     userId: string;
     clientDbId: string;
     requestedScopes: string[];
-  }): Promise<{
-    accessBlocked: boolean;
-    hasSufficientConsent: boolean;
-  }> {
+  }): Promise<AccessAndConsentCheckResult> {
     this.ensureDb();
     const prisma = this.databaseService.getClient();
 
@@ -602,13 +741,20 @@ export class OidcService {
     ]);
 
     const accessBlocked = Boolean(access && access.accessStatus !== 'active');
+    const existingGrantedScopes = consent?.grantedScopes ?? [];
     const hasSufficientConsent = Boolean(
       consent &&
         consent.status === 'active' &&
-        params.requestedScopes.every((s) => consent.grantedScopes.includes(s))
+        params.requestedScopes.every((s) => existingGrantedScopes.includes(s))
     );
 
-    return { accessBlocked, hasSufficientConsent };
+    return {
+      accessBlocked,
+      hasSufficientConsent,
+      hasAccessRecord: Boolean(access),
+      existingConsentStatus: consent?.status ?? null,
+      existingGrantedScopes,
+    };
   }
 
   async issueAuthorizationCode(params: {
@@ -617,19 +763,22 @@ export class OidcService {
     sessionId: string;
     grantConsent: boolean;
     req: Request;
+    precheckedAccess?: AccessAndConsentCheckResult;
   }): Promise<string> {
     this.ensureDb();
     const prisma = this.databaseService.getClient();
     const now = new Date();
     const deviceCtx = parseDeviceContext(reqForContext(params.req), this.config.sessionSecret);
 
-    const { accessBlocked } = await this.checkUserAccessAndConsent({
-      userId: params.userId,
-      clientDbId: params.validated.client.id,
-      requestedScopes: params.validated.scopes,
-    });
+    const accessCheck =
+      params.precheckedAccess ??
+      (await this.checkUserAccessAndConsent({
+        userId: params.userId,
+        clientDbId: params.validated.client.id,
+        requestedScopes: params.validated.scopes,
+      }));
 
-    if (accessBlocked) {
+    if (accessCheck.accessBlocked) {
       throw new OAuthProtocolError(
         403,
         'access_denied',
@@ -644,24 +793,18 @@ export class OidcService {
     const codeHash = this.hashCode(rawCode);
     const expiresAt = new Date(now.getTime() + OAUTH_AUTHORIZATION_CODE_TTL_MS);
 
-    await prisma.$transaction(async (tx) => {
-      if (params.grantConsent) {
-        const existingConsent = await tx.userConsent.findUnique({
-          where: {
-            userId_clientId: {
-              userId: params.userId,
-              clientId: params.validated.client.id,
-            },
-          },
-          select: { grantedScopes: true, status: true },
-        });
+    const writes: Array<Promise<unknown>> = [];
 
-        const mergedScopes =
-          existingConsent?.status === 'active'
-            ? Array.from(new Set([...existingConsent.grantedScopes, ...params.validated.scopes]))
-            : [...params.validated.scopes];
+    if (params.grantConsent) {
+      const mergedScopes =
+        accessCheck.existingConsentStatus === 'active'
+          ? Array.from(
+              new Set([...accessCheck.existingGrantedScopes, ...params.validated.scopes])
+            )
+          : [...params.validated.scopes];
 
-        await tx.userConsent.upsert({
+      writes.push(
+        prisma.userConsent.upsert({
           where: {
             userId_clientId: {
               userId: params.userId,
@@ -682,39 +825,45 @@ export class OidcService {
             revokedAt: null,
             lastUsedAt: now,
           },
-        });
-      } else {
-        await tx.userConsent.updateMany({
+        })
+      );
+    } else if (!params.validated.client.isFirstParty) {
+      writes.push(
+        prisma.userConsent.updateMany({
           where: {
             userId: params.userId,
             clientId: params.validated.client.id,
             status: 'active',
           },
           data: { lastUsedAt: now },
-        });
-      }
+        })
+      );
+    }
 
-      const existingAccess = await tx.userAppAccess.findUnique({
-        where: {
-          userId_clientId: {
-            userId: params.userId,
-            clientId: params.validated.client.id,
+    if (!accessCheck.hasAccessRecord) {
+      writes.push(
+        prisma.userAppAccess.upsert({
+          where: {
+            userId_clientId: {
+              userId: params.userId,
+              clientId: params.validated.client.id,
+            },
           },
-        },
-        select: { id: true },
-      });
-      if (!existingAccess) {
-        await tx.userAppAccess.create({
-          data: {
+          create: {
             userId: params.userId,
             clientId: params.validated.client.id,
             accessStatus: 'active',
             provisionedAt: now,
             lastAccessedAt: now,
           },
-        });
-      } else {
-        await tx.userAppAccess.update({
+          update: {
+            lastAccessedAt: now,
+          },
+        })
+      );
+    } else if (!params.validated.client.isFirstParty) {
+      writes.push(
+        prisma.userAppAccess.update({
           where: {
             userId_clientId: {
               userId: params.userId,
@@ -722,10 +871,12 @@ export class OidcService {
             },
           },
           data: { lastAccessedAt: now },
-        });
-      }
+        })
+      );
+    }
 
-      await tx.oAuthAuthorizationCode.create({
+    writes.push(
+      prisma.oAuthAuthorizationCode.create({
         data: {
           codeHash,
           clientId: params.validated.client.id,
@@ -739,9 +890,8 @@ export class OidcService {
           state: params.validated.state,
           expiresAt,
         },
-      });
-
-      await tx.securityAuditLog.create({
+      }),
+      prisma.securityAuditLog.create({
         data: {
           userId: params.userId,
           actorType: 'user',
@@ -755,8 +905,10 @@ export class OidcService {
             scopes: params.validated.scopes,
           },
         },
-      });
-    });
+      })
+    );
+
+    await prisma.$transaction(writes as any);
 
     return buildOAuthRedirectUrl(params.validated.redirectUri, {
       code: rawCode,
@@ -835,16 +987,22 @@ export class OidcService {
     this.ensureDb();
     const prisma = this.databaseService.getClient();
     const creds = this.parseTokenEndpointClientCredentials(req);
+    const now = new Date();
 
     const client = await prisma.oAuthClient.findUnique({
       where: { clientId: creds.clientId },
-      select: {
-        id: true,
-        clientId: true,
-        clientType: true,
-        status: true,
-        allowedScopes: true,
-        redirectUris: true,
+      include: {
+        credentials: {
+          where: {
+            revokedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          },
+          select: {
+            id: true,
+            secretHash: true,
+            expiresAt: true,
+          },
+        },
       },
     });
 
@@ -865,10 +1023,37 @@ export class OidcService {
         );
       }
 
-      const validSecret = await this.developerService.verifyClientSecret(
-        client.clientId,
-        creds.clientSecret
+      const activeCredentials = ((client as any).credentials ?? []).filter(
+        (cred: { secretHash: string; revokedAt?: Date | null; expiresAt?: Date | null }) =>
+          !cred.revokedAt && (!cred.expiresAt || cred.expiresAt > now)
       );
+      const candidateHashes: string[] = [
+        ...activeCredentials.map((cred: { secretHash: string }) => cred.secretHash),
+        ...((client as any).clientSecretHash ? [String((client as any).clientSecretHash)] : []),
+      ];
+
+      let validSecret = false;
+      for (const secretHash of candidateHashes) {
+        const cacheKey = this.computeVerifiedSecretCacheKey(secretHash, creds.clientSecret);
+        if (this.verifiedSecretCache.has(cacheKey)) {
+          validSecret = true;
+          break;
+        }
+      }
+
+      if (!validSecret) {
+        for (const secretHash of candidateHashes) {
+          const match = await verifyPasswordArgon2id(secretHash, creds.clientSecret);
+          if (match) {
+            this.rememberVerifiedSecret(
+              this.computeVerifiedSecretCacheKey(secretHash, creds.clientSecret)
+            );
+            validSecret = true;
+            break;
+          }
+        }
+      }
+
       if (!validSecret) {
         const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
         await prisma.securityAuditLog.create({
@@ -952,12 +1137,17 @@ export class OidcService {
     scopes: string[];
     authTimeEpochSeconds: number;
     nonce?: string | null;
+    signingKey?: {
+      kid: string;
+      privateKeyPem: string;
+      publicJwk: Record<string, unknown>;
+    } | null;
   }): Promise<{
     accessToken: string;
     idToken: string;
     expiresIn: number;
   }> {
-    const signingKey = await this.getOrCreateActiveSigningKey();
+    const signingKey = params.signingKey ?? (await this.getOrCreateActiveSigningKey());
     const nowEpoch = Math.floor(Date.now() / 1000);
     const issuer = this.getIssuer();
 
@@ -1011,7 +1201,6 @@ export class OidcService {
 
   async handleTokenRequest(req: Request): Promise<Record<string, unknown>> {
     this.ensureDb();
-    const client = await this.authenticateOAuthClient(req);
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
       string,
       unknown
@@ -1019,13 +1208,69 @@ export class OidcService {
     const grantType = typeof body.grant_type === 'string' ? body.grant_type.trim() : '';
 
     if (grantType === 'authorization_code') {
-      return this.exchangeAuthorizationCode(req, client, body);
+      const rawCode = typeof body.code === 'string' ? body.code.trim() : '';
+      const redirectUri = typeof body.redirect_uri === 'string' ? body.redirect_uri.trim() : '';
+      const codeVerifier =
+        typeof body.code_verifier === 'string' ? body.code_verifier.trim() : '';
+      const prisma = this.databaseService.getClient();
+      const canPrefetch = Boolean(rawCode && redirectUri && codeVerifier);
+
+      const [client, prefetchedCodeRow, prefetchedSigningKey] = await Promise.all([
+        this.authenticateOAuthClient(req),
+        canPrefetch
+          ? prisma.oAuthAuthorizationCode.findUnique({
+              where: { codeHash: this.hashCode(rawCode) },
+              include: {
+                session: {
+                  select: {
+                    id: true,
+                    lastReauthAt: true,
+                    createdAt: true,
+                  },
+                },
+                user: {
+                  select: {
+                    id: true,
+                    opastarEmail: true,
+                    displayName: true,
+                    avatarUrl: true,
+                    status: true,
+                    usernameRecord: { select: { username: true } },
+                    emails: {
+                      where: { isPrimary: true },
+                      take: 1,
+                      select: { email: true, verifiedAt: true },
+                    },
+                  },
+                },
+              },
+            })
+          : Promise.resolve(null),
+        canPrefetch ? this.getOrCreateActiveSigningKey().catch(() => null) : Promise.resolve(null),
+      ]);
+
+      return this.exchangeAuthorizationCode(
+        req,
+        client,
+        body,
+        prefetchedCodeRow,
+        prefetchedSigningKey
+      );
     }
 
     if (grantType === 'refresh_token') {
-      return this.exchangeRefreshToken(req, client, body);
+      const rawRefresh =
+        typeof body.refresh_token === 'string' ? body.refresh_token.trim() : '';
+      const prisma = this.databaseService.getClient();
+      const [client, prefetchedSigningKey] = await Promise.all([
+        this.authenticateOAuthClient(req),
+        rawRefresh ? this.getOrCreateActiveSigningKey().catch(() => null) : Promise.resolve(null),
+      ]);
+      void prisma;
+      return this.exchangeRefreshToken(req, client, body, prefetchedSigningKey);
     }
 
+    await this.authenticateOAuthClient(req);
     throw new OAuthProtocolError(
       400,
       'unsupported_grant_type',
@@ -1040,7 +1285,13 @@ export class OidcService {
       clientId: string;
       clientType: 'public' | 'confidential';
     },
-    body: Record<string, unknown>
+    body: Record<string, unknown>,
+    prefetchedCodeRow?: any,
+    prefetchedSigningKey?: {
+      kid: string;
+      privateKeyPem: string;
+      publicJwk: Record<string, unknown>;
+    } | null
   ): Promise<Record<string, unknown>> {
     const prisma = this.databaseService.getClient();
     const rawCode = typeof body.code === 'string' ? body.code.trim() : '';
@@ -1059,33 +1310,36 @@ export class OidcService {
     const now = new Date();
     const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
 
-    const codeRow = await prisma.oAuthAuthorizationCode.findUnique({
-      where: { codeHash },
-      include: {
-        session: {
-          select: {
-            id: true,
-            lastReauthAt: true,
-            createdAt: true,
-          },
-        },
-        user: {
-          select: {
-            id: true,
-            opastarEmail: true,
-            displayName: true,
-            avatarUrl: true,
-            status: true,
-            usernameRecord: { select: { username: true } },
-            emails: {
-              where: { isPrimary: true },
-              take: 1,
-              select: { email: true, verifiedAt: true },
+    const codeRow =
+      prefetchedCodeRow !== undefined
+        ? prefetchedCodeRow
+        : await prisma.oAuthAuthorizationCode.findUnique({
+            where: { codeHash },
+            include: {
+              session: {
+                select: {
+                  id: true,
+                  lastReauthAt: true,
+                  createdAt: true,
+                },
+              },
+              user: {
+                select: {
+                  id: true,
+                  opastarEmail: true,
+                  displayName: true,
+                  avatarUrl: true,
+                  status: true,
+                  usernameRecord: { select: { username: true } },
+                  emails: {
+                    where: { isPrimary: true },
+                    take: 1,
+                    select: { email: true, verifiedAt: true },
+                  },
+                },
+              },
             },
-          },
-        },
-      },
-    });
+          });
 
     if (!codeRow) {
       throw new OAuthProtocolError(400, 'invalid_grant', 'Invalid authorization code.');
@@ -1207,37 +1461,43 @@ export class OidcService {
         );
       }
 
-      if (refreshTokenHash) {
-        await tx.oAuthRefreshToken.create({
+      const writes: Array<Promise<unknown>> = [
+        tx.securityAuditLog.create({
           data: {
-            tokenHash: refreshTokenHash,
-            familyId,
-            parentTokenId: null,
-            clientId: client.id,
             userId: codeRow.userId,
-            sessionId: codeRow.sessionId,
-            scopes: codeRow.scopes,
-            expiresAt: new Date(now.getTime() + OAUTH_REFRESH_TOKEN_TTL_MS),
+            actorType: 'client',
+            eventType: 'OAuth token issued',
+            outcome: 'Success',
+            clientId: client.id,
+            ipAddress: deviceCtx.ipAddress,
+            userAgent: deviceCtx.userAgent,
+            deviceSummary: deviceCtx.deviceName,
+            metadata: {
+              grantType: 'authorization_code',
+              scopes: codeRow.scopes,
+            },
           },
-        });
+        }),
+      ];
+
+      if (refreshTokenHash) {
+        writes.push(
+          tx.oAuthRefreshToken.create({
+            data: {
+              tokenHash: refreshTokenHash,
+              familyId,
+              parentTokenId: null,
+              clientId: client.id,
+              userId: codeRow.userId,
+              sessionId: codeRow.sessionId,
+              scopes: codeRow.scopes,
+              expiresAt: new Date(now.getTime() + OAUTH_REFRESH_TOKEN_TTL_MS),
+            },
+          })
+        );
       }
 
-      await tx.securityAuditLog.create({
-        data: {
-          userId: codeRow.userId,
-          actorType: 'client',
-          eventType: 'OAuth token issued',
-          outcome: 'Success',
-          clientId: client.id,
-          ipAddress: deviceCtx.ipAddress,
-          userAgent: deviceCtx.userAgent,
-          deviceSummary: deviceCtx.deviceName,
-          metadata: {
-            grantType: 'authorization_code',
-            scopes: codeRow.scopes,
-          },
-        },
-      });
+      await Promise.all(writes);
     });
 
     const authTimeEpoch = Math.floor(
@@ -1250,6 +1510,7 @@ export class OidcService {
       scopes: codeRow.scopes,
       authTimeEpochSeconds: authTimeEpoch,
       nonce: codeRow.nonce,
+      signingKey: prefetchedSigningKey,
     });
 
     return {
@@ -1268,7 +1529,12 @@ export class OidcService {
       id: string;
       clientId: string;
     },
-    body: Record<string, unknown>
+    body: Record<string, unknown>,
+    prefetchedSigningKey?: {
+      kid: string;
+      privateKeyPem: string;
+      publicJwk: Record<string, unknown>;
+    } | null
   ): Promise<Record<string, unknown>> {
     const prisma = this.databaseService.getClient();
     const rawRefresh = typeof body.refresh_token === 'string' ? body.refresh_token.trim() : '';
@@ -1440,35 +1706,36 @@ export class OidcService {
         );
       }
 
-      await tx.oAuthRefreshToken.create({
-        data: {
-          tokenHash: newRefreshTokenHash,
-          familyId: tokenRow.familyId,
-          parentTokenId: tokenRow.id,
-          clientId: client.id,
-          userId: tokenRow.userId,
-          sessionId: tokenRow.sessionId,
-          scopes: grantedScopes,
-          expiresAt: new Date(now.getTime() + OAUTH_REFRESH_TOKEN_TTL_MS),
-        },
-      });
-
-      await tx.securityAuditLog.create({
-        data: {
-          userId: tokenRow.userId,
-          actorType: 'client',
-          eventType: 'OAuth refresh token rotated',
-          outcome: 'Success',
-          clientId: client.id,
-          ipAddress: deviceCtx.ipAddress,
-          userAgent: deviceCtx.userAgent,
-          deviceSummary: deviceCtx.deviceName,
-          metadata: {
+      await Promise.all([
+        tx.oAuthRefreshToken.create({
+          data: {
+            tokenHash: newRefreshTokenHash,
             familyId: tokenRow.familyId,
+            parentTokenId: tokenRow.id,
+            clientId: client.id,
+            userId: tokenRow.userId,
+            sessionId: tokenRow.sessionId,
             scopes: grantedScopes,
+            expiresAt: new Date(now.getTime() + OAUTH_REFRESH_TOKEN_TTL_MS),
           },
-        },
-      });
+        }),
+        tx.securityAuditLog.create({
+          data: {
+            userId: tokenRow.userId,
+            actorType: 'client',
+            eventType: 'OAuth refresh token rotated',
+            outcome: 'Success',
+            clientId: client.id,
+            ipAddress: deviceCtx.ipAddress,
+            userAgent: deviceCtx.userAgent,
+            deviceSummary: deviceCtx.deviceName,
+            metadata: {
+              familyId: tokenRow.familyId,
+              scopes: grantedScopes,
+            },
+          },
+        }),
+      ]);
     });
 
     const authTimeEpoch = Math.floor(
@@ -1480,6 +1747,7 @@ export class OidcService {
       clientId: client.clientId,
       scopes: grantedScopes,
       authTimeEpochSeconds: authTimeEpoch,
+      signingKey: prefetchedSigningKey,
     });
 
     return {
@@ -1494,30 +1762,34 @@ export class OidcService {
 
   async revokeToken(req: Request): Promise<void> {
     this.ensureDb();
-    const client = await this.authenticateOAuthClient(req);
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
       string,
       unknown
     >;
     const rawToken = typeof body.token === 'string' ? body.token.trim() : '';
+    const prisma = this.databaseService.getClient();
+
+    const [client, existing] = await Promise.all([
+      this.authenticateOAuthClient(req),
+      rawToken
+        ? prisma.oAuthRefreshToken.findUnique({
+            where: { tokenHash: this.hashRefreshToken(rawToken) },
+            select: {
+              id: true,
+              familyId: true,
+              clientId: true,
+              userId: true,
+            },
+          })
+        : Promise.resolve(null),
+    ]);
+
     if (!rawToken) {
       throw new OAuthProtocolError(400, 'invalid_request', 'Missing token parameter.');
     }
 
-    const prisma = this.databaseService.getClient();
-    const tokenHash = this.hashRefreshToken(rawToken);
     const now = new Date();
     const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
-
-    const existing = await prisma.oAuthRefreshToken.findUnique({
-      where: { tokenHash },
-      select: {
-        id: true,
-        familyId: true,
-        clientId: true,
-        userId: true,
-      },
-    });
 
     if (existing && existing.clientId === client.id) {
       await prisma.$transaction([
@@ -1578,14 +1850,47 @@ export class OidcService {
     }
 
     const prisma = this.databaseService.getClient();
-    const signingKey = await prisma.oidcSigningKey.findUnique({
-      where: { kid: header.kid },
-      select: {
-        kid: true,
-        status: true,
-        publicJwk: true,
-      },
-    });
+    const cachedKey = this.publicKeyByKidCache.get(header.kid);
+    let signingKey: {
+      kid: string;
+      status: string;
+      publicJwk: Record<string, unknown>;
+    } | null = null;
+
+    if (cachedKey && Date.now() - cachedKey.cachedAtMs < SIGNING_KEY_CACHE_TTL_MS) {
+      signingKey = {
+        kid: header.kid,
+        status: cachedKey.status,
+        publicJwk: cachedKey.publicJwk,
+      };
+    } else {
+      const dbKey = await prisma.oidcSigningKey.findUnique({
+        where: { kid: header.kid },
+        select: {
+          kid: true,
+          status: true,
+          publicJwk: true,
+        },
+      });
+      if (dbKey) {
+        signingKey = {
+          kid: dbKey.kid,
+          status: dbKey.status,
+          publicJwk: dbKey.publicJwk as Record<string, unknown>,
+        };
+        if (['active', 'verify_only'].includes(dbKey.status)) {
+          if (this.publicKeyByKidCache.size >= 64) {
+            const oldest = this.publicKeyByKidCache.keys().next().value;
+            if (oldest) this.publicKeyByKidCache.delete(oldest);
+          }
+          this.publicKeyByKidCache.set(header.kid, {
+            status: dbKey.status,
+            publicJwk: signingKey.publicJwk,
+            cachedAtMs: Date.now(),
+          });
+        }
+      }
+    }
 
     if (!signingKey || !['active', 'verify_only'].includes(signingKey.status)) {
       throw new OAuthProtocolError(401, 'invalid_token', 'Unknown or retired signing key.');
@@ -1641,11 +1946,16 @@ export class OidcService {
       );
     }
 
-    const [client, user] = await Promise.all([
-      prisma.oAuthClient.findUnique({
-        where: { clientId },
-        select: { id: true, status: true },
-      }),
+    const client = await this.getActiveAuthorizeClient(clientId);
+    if (!client) {
+      throw new OAuthProtocolError(
+        401,
+        'invalid_token',
+        'Client or user associated with this token is inactive.'
+      );
+    }
+
+    const [user, { accessBlocked, hasSufficientConsent }] = await Promise.all([
       prisma.user.findUnique({
         where: { id: sub },
         select: {
@@ -1662,21 +1972,20 @@ export class OidcService {
           },
         },
       }),
+      this.checkUserAccessAndConsent({
+        userId: sub,
+        clientDbId: client.id,
+        requestedScopes: scopes,
+      }),
     ]);
 
-    if (!client || client.status !== 'active' || !user || user.status !== 'active') {
+    if (!user || user.status !== 'active') {
       throw new OAuthProtocolError(
         401,
         'invalid_token',
         'Client or user associated with this token is inactive.'
       );
     }
-
-    const { accessBlocked, hasSufficientConsent } = await this.checkUserAccessAndConsent({
-      userId: user.id,
-      clientDbId: client.id,
-      requestedScopes: scopes,
-    });
 
     if (accessBlocked || !hasSufficientConsent) {
       throw new OAuthProtocolError(
