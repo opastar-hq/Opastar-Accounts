@@ -30,27 +30,29 @@ export function MfaPage() {
   const [serviceNotice, setServiceNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitChallenge = async (rawCode: string, usingBackup: boolean) => {
+    if (submitting) return;
     setError('');
     setServiceNotice('');
 
-    const code = useBackup ? backupCode.trim() : otp;
-    if (!useBackup && code.length !== 6) {
+    const code = usingBackup ? rawCode.trim() : rawCode;
+    if (!usingBackup && !/^\d{6}$/.test(code)) {
       setError('Enter all 6 digits from your authenticator app.');
       return;
     }
-    if (useBackup && code.length < 6) {
+    if (usingBackup && code.length < 6) {
       setError('Enter a valid backup code.');
       return;
     }
 
     setSubmitting(true);
+    let redirecting = false;
     try {
-      const verified = await backend.auth.verifyMfaChallenge(code, useBackup);
+      const verified = await backend.auth.verifyMfaChallenge(code, usingBackup);
       setSignedInUser(verified.user);
       const returnTo = extractSafeReturnPath(location, '/account');
       if (isServerOAuthNavigationPath(returnTo)) {
+        redirecting = true;
         window.location.assign(returnTo);
       } else {
         navigate(returnTo, { replace: true });
@@ -70,8 +72,15 @@ export function MfaPage() {
         setError(err instanceof Error ? err.message : 'Unable to verify code.');
       }
     } finally {
-      setSubmitting(false);
+      if (!redirecting) {
+        setSubmitting(false);
+      }
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitChallenge(useBackup ? backupCode : otp, useBackup);
   };
 
   return (
@@ -116,10 +125,14 @@ export function MfaPage() {
             <OtpInput
               label={copy.otpLabel}
               value={otp}
+              disabled={submitting}
               onChange={(val) => {
                 setOtp(val);
                 if (error) setError('');
                 if (serviceNotice) setServiceNotice('');
+              }}
+              onComplete={(completedCode) => {
+                void submitChallenge(completedCode, false);
               }}
               autoFocus
             />

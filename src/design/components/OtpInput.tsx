@@ -3,6 +3,7 @@ import React, { useId, useRef } from 'react';
 interface OtpInputProps {
   value: string;
   onChange: (value: string) => void;
+  onComplete?: (code: string) => void;
   length?: number;
   label?: string;
   error?: string;
@@ -13,6 +14,7 @@ interface OtpInputProps {
 export function OtpInput({
   value,
   onChange,
+  onComplete,
   length = 6,
   label,
   error,
@@ -44,16 +46,24 @@ export function OtpInput({
       for (let i = 0; i < cleaned.length && index + i < length; i++) {
         nextArr[index + i] = cleaned[i];
       }
-      onChange(nextArr.join(''));
+      const nextCode = nextArr.join('');
+      onChange(nextCode);
       focusBox(Math.min(length - 1, index + cleaned.length));
+      if (nextCode.length === length && /^\d+$/.test(nextCode)) {
+        onComplete?.(nextCode);
+      }
       return;
     }
 
     const nextArr = [...digits];
     nextArr[index] = cleaned;
-    onChange(nextArr.join(''));
+    const nextCode = nextArr.join('');
+    onChange(nextCode);
     if (index < length - 1) {
       focusBox(index + 1);
+    }
+    if (nextCode.length === length && /^\d+$/.test(nextCode)) {
+      onComplete?.(nextCode);
     }
   };
 
@@ -81,6 +91,9 @@ export function OtpInput({
     if (!pasted) return;
     onChange(pasted);
     focusBox(Math.min(length - 1, pasted.length));
+    if (pasted.length === length && /^\d+$/.test(pasted)) {
+      onComplete?.(pasted);
+    }
   };
 
   return (

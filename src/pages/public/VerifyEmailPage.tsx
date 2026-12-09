@@ -111,24 +111,27 @@ export function VerifyEmailPage() {
     };
   }, [backend, clearCooldown, linkToken, navigate, setSignedInUser]);
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitOtpCode = async (rawCode: string) => {
+    if (verifyingCode || checking) return;
     setError('');
     setInfoNotice('');
 
-    if (!/^\d{6}$/.test(otpCode.trim())) {
+    const code = rawCode.trim();
+    if (!/^\d{6}$/.test(code)) {
       setError('Enter the 6-digit verification code sent to your email.');
       return;
     }
 
     setVerifyingCode(true);
+    let redirecting = false;
     try {
-      const result = await backend.verification.verifyEmailOtp(otpCode.trim());
+      const result = await backend.verification.verifyEmailOtp(code);
       if (result.verified && result.user) {
         clearCooldown();
         setSignedInUser(result.user);
         const returnTo = extractSafeReturnPath(location, '/account');
         if (isServerOAuthNavigationPath(returnTo)) {
+          redirecting = true;
           window.location.assign(returnTo);
         } else {
           navigate(returnTo, { replace: true });
@@ -137,8 +140,15 @@ export function VerifyEmailPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to verify code.');
     } finally {
-      setVerifyingCode(false);
+      if (!redirecting) {
+        setVerifyingCode(false);
+      }
     }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitOtpCode(otpCode);
   };
 
   const handleCheckVerified = async () => {
@@ -146,6 +156,7 @@ export function VerifyEmailPage() {
     setInfoNotice('');
     setChecking(true);
 
+    let redirecting = false;
     try {
       const result = await backend.verification.checkEmailVerificationStatus();
       if (result.verified && result.user) {
@@ -153,6 +164,7 @@ export function VerifyEmailPage() {
         setSignedInUser(result.user);
         const returnTo = extractSafeReturnPath(location, '/account');
         if (isServerOAuthNavigationPath(returnTo)) {
+          redirecting = true;
           window.location.assign(returnTo);
         } else {
           navigate(returnTo, { replace: true });
@@ -169,7 +181,9 @@ export function VerifyEmailPage() {
         setError(err instanceof Error ? err.message : 'Unable to check verification status.');
       }
     } finally {
-      setChecking(false);
+      if (!redirecting) {
+        setChecking(false);
+      }
     }
   };
 
@@ -248,9 +262,13 @@ export function VerifyEmailPage() {
           <OtpInput
             label="6-digit verification code"
             value={otpCode}
+            disabled={verifyingCode || checking}
             onChange={(val) => {
               setOtpCode(val);
               if (error) setError('');
+            }}
+            onComplete={(completedCode) => {
+              void submitOtpCode(completedCode);
             }}
             autoFocus={!linkToken}
           />

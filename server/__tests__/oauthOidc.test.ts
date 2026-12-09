@@ -526,6 +526,27 @@ async function createHarness() {
     updatedAt: new Date(),
   });
 
+  // Seeded third-party client to verify explicit consent screen & prompt=none -> consent_required
+  mockDb.stores.oauthClients.push({
+    id: crypto.randomUUID(),
+    clientId: 'third-party-app',
+    clientType: 'public',
+    name: 'Third Party App',
+    domain: 'thirdparty.example',
+    href: 'https://thirdparty.example',
+    description: 'Third-party OAuth client',
+    status: 'active',
+    isFirstParty: false,
+    requirePkce: true,
+    clientSecretHash: null,
+    clientSecretHashVersion: 0,
+    redirectUris: ['https://thirdparty.example/callback'],
+    postLogoutRedirectUris: [],
+    allowedScopes: ['openid', 'profile', 'email'],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
   // Disabled client for negative validation tests
   mockDb.stores.oauthClients.push({
     id: crypto.randomUUID(),
@@ -685,11 +706,12 @@ test('GET /oauth/authorize rejects unknown clients and unregistered redirect_uri
   }
 });
 
-test('GET /oauth/authorize enforces session, email verification, prompt=none/login, and consent UI redirects', async () => {
+test('GET /oauth/authorize enforces session, email verification, prompt=none/login/consent, and seamless first-party auto-consent', async () => {
   const h = await createHarness();
   try {
     const pkce = createPkcePair();
     const authUrl = `${h.baseUrl}/oauth/authorize?client_id=opastar-web&redirect_uri=${encodeURIComponent('https://opastar.com/auth/callback')}&response_type=code&scope=${encodeURIComponent('openid profile email')}&state=st_auth&code_challenge=${pkce.challenge}&code_challenge_method=S256&nonce=n_123`;
+    const thirdPartyUrl = `${h.baseUrl}/oauth/authorize?client_id=third-party-app&redirect_uri=${encodeURIComponent('https://thirdparty.example/callback')}&response_type=code&scope=${encodeURIComponent('openid profile email')}&state=st_3p&code_challenge=${pkce.challenge}&code_challenge_method=S256&nonce=n_3p`;
 
     // 1. Unauthenticated -> /signin?from=...
     const unauthRes = await fetch(authUrl, { redirect: 'manual' });
@@ -713,26 +735,53 @@ test('GET /oauth/authorize enforces session, email verification, prompt=none/log
     assert.equal(unverifiedRes.status, 302);
     assert.ok(unverifiedRes.headers.get('location')!.startsWith('/verify-email?from='));
 
-    // 4. Verified session without consent -> /authorize?...
-    const noConsentRes = await fetch(authUrl, {
+    // 4. Third-party client without prior consent -> /authorize?...
+    const thirdPartyNoConsent = await fetch(thirdPartyUrl, {
       headers: { Cookie: h.sessionCookie },
       redirect: 'manual',
     });
-    assert.equal(noConsentRes.status, 302);
-    assert.ok(noConsentRes.headers.get('location')!.startsWith('/authorize?'));
+    assert.equal(thirdPartyNoConsent.status, 302);
+    assert.ok(thirdPartyNoConsent.headers.get('location')!.startsWith('/authorize?'));
 
-    // 5. Verified session without consent + prompt=none -> consent_required
-    const promptNoneNoConsent = await fetch(`${authUrl}&prompt=none`, {
+    // 5. Third-party client without prior consent + prompt=none -> consent_required
+    const thirdPartyPromptNone = await fetch(`${thirdPartyUrl}&prompt=none`, {
       headers: { Cookie: h.sessionCookie },
       redirect: 'manual',
     });
-    assert.equal(promptNoneNoConsent.status, 302);
+    assert.equal(thirdPartyPromptNone.status, 302);
     assert.equal(
-      new URL(promptNoneNoConsent.headers.get('location')!).searchParams.get('error'),
+      new URL(thirdPartyPromptNone.headers.get('location')!).searchParams.get('error'),
       'consent_required'
     );
 
-    // 6. prompt=login even when signed in -> /signin?prompt=login&from=... (with prompt stripped from from)
+    // 6. First-party client with explicit prompt=consent -> /authorize?...
+    const firstPartyPromptConsent = await fetch(`${authUrl}&prompt=consent`, {
+      headers: { Cookie: h.sessionCookie },
+      redirect: 'manual',
+    });
+    assert.equal(firstPartyPromptConsent.status, 302);
+    assert.ok(firstPartyPromptConsent.headers.get('location')!.startsWith('/authorize?'));
+
+    // 7. First-party client without prior consent -> skips /authorize and issues code seamlessly
+    const firstPartySeamless = await fetch(authUrl, {
+      headers: { Cookie: h.sessionCookie },
+      redirect: 'manual',
+    });
+    assert.equal(firstPartySeamless.status, 302);
+    const seamlessLoc = new URL(firstPartySeamless.headers.get('location')!);
+    assert.equal(seamlessLoc.origin, 'https://opastar.com');
+    assert.equal(seamlessLoc.pathname, '/auth/callback');
+    assert.ok(seamlessLoc.searchParams.get('code'));
+    assert.equal(seamlessLoc.searchParams.get('state'), 'st_auth');
+
+    // Verify UserConsent was silently persisted for first-party client
+    const opastarClient = h.mockDb.stores.oauthClients.find((c) => c.clientId === 'opastar-web')!;
+    const persistedConsent = h.mockDb.stores.consents.find(
+      (c: any) => c.userId === h.userId && c.clientId === opastarClient.id
+    );
+    assert.ok(persistedConsent && !persistedConsent.revokedAt);
+
+    // 8. prompt=login even when signed in -> /signin?prompt=login&from=... (with prompt stripped from from)
     const promptLogin = await fetch(`${authUrl}&prompt=login`, {
       headers: { Cookie: h.sessionCookie },
       redirect: 'manual',

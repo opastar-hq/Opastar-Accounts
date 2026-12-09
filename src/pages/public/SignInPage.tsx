@@ -144,6 +144,7 @@ export function SignInPage() {
     }
 
     setSubmitting(true);
+    let redirecting = false;
     try {
       const result = await backend.auth.signInWithPassword(identifier, password, rememberDevice);
       const rawFrom = extractRawReturnPath(location);
@@ -163,6 +164,7 @@ export function SignInPage() {
         setSignedInUser(result.user);
         const returnTo = extractSafeReturnPath(location, '/account');
         if (isServerOAuthNavigationPath(returnTo)) {
+          redirecting = true;
           window.location.assign(returnTo);
         } else {
           navigate(returnTo, { replace: true });
@@ -183,7 +185,9 @@ export function SignInPage() {
         setServiceNotice(copy.genericError);
       }
     } finally {
-      setSubmitting(false);
+      if (!redirecting) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -291,6 +295,16 @@ export function SignInPage() {
           </form>
         ) : (
           <form onSubmit={handleSignIn} noValidate className="flex flex-col gap-4">
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={identifier}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
             <PasswordInput
               ref={passwordRef}
               appearance="outlined"

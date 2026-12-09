@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AppWindow, Check, Info, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Check, Info, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
+import { ProductIcon } from '../../design/components/ProductIcon';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
@@ -265,16 +266,11 @@ export function AuthorizePage() {
           : copy.subtitle
       }
       badgeIcon={
-        <span
-          style={{
-            backgroundColor: 'var(--color-accent-tint)',
-            color: 'var(--color-link)',
-            borderColor: 'var(--color-card-border)',
-          }}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border"
-        >
-          <AppWindow className="h-4.5 w-4.5" />
-        </span>
+        <ProductIcon
+          productId={context.client.clientId}
+          domain={context.client.domain}
+          size="sm"
+        />
       }
       leftExtra={
         <div

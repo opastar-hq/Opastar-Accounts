@@ -252,7 +252,11 @@ export function createOAuthRouter(deps: {
         return;
       }
 
-      if (!hasSufficientConsent || validated.prompt === 'consent') {
+      const requiresInteractiveConsent =
+        validated.prompt === 'consent' ||
+        (!hasSufficientConsent && !validated.client.isFirstParty);
+
+      if (requiresInteractiveConsent) {
         if (validated.prompt === 'none') {
           res.redirect(
             302,
@@ -274,7 +278,7 @@ export function createOAuthRouter(deps: {
         validated,
         userId: session.userId,
         sessionId: session.sessionId,
-        grantConsent: false,
+        grantConsent: !hasSufficientConsent && validated.client.isFirstParty,
         req,
       });
       res.redirect(302, redirectUrl);
