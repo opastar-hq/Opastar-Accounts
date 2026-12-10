@@ -1,55 +1,62 @@
 :root {
+  /* Opastar Brand Reference Tokens */
+  --color-brand-teal: #0392af;
+  --color-brand-ocean: #1f9bb6;
+  --color-brand-sky: #acdae4;
+  --color-brand-navy: #031726;
+  --color-brand-offwhite: #f7fbfc;
+
   /* Palette - Light Mode */
   --color-background: #ffffff;
-  --color-surface: #f5f5f7;
-  --color-surface-2: #fbfbfd;
-  --color-text: #1d1d1f;
-  --color-text-secondary: #6e6e73;
-  --color-border: #d2d2d7;
-  --color-input-border: #8e8e93;
-  --color-border-subtle: rgba(29, 29, 31, 0.08);
+  --color-surface: #f7fbfc;
+  --color-surface-2: #ffffff;
+  --color-text: #031726;
+  --color-text-secondary: #4a5e6b;
+  --color-border: #c5d9df;
+  --color-input-border: #7b94a3;
+  --color-border-subtle: rgba(3, 23, 38, 0.09);
 
   /* Brand Accent */
   --color-accent: #1f9bb6;
-  --color-accent-strong: #14788f;
-  --color-accent-tint: rgba(31, 155, 182, 0.1);
-  --color-primary-bg: var(--color-accent-strong);
-  --color-primary-bg-hover: #106377;
+  --color-accent-strong: #0392af;
+  --color-accent-tint: rgba(172, 218, 228, 0.34);
+  --color-primary-bg: #0392af;
+  --color-primary-bg-hover: #027a92;
   --color-primary-text: #ffffff;
-  --color-link: var(--color-accent-strong);
+  --color-link: #027890;
 
   /* Glass Surfaces */
-  --color-header-bg: rgba(255, 255, 255, 0.78);
-  --color-overlay-backdrop: rgba(29, 29, 31, 0.42);
-  --color-card-bg: rgba(245, 245, 247, 0.72);
-  --color-card-2-bg: rgba(251, 251, 253, 0.76);
-  --color-popover-bg: rgba(251, 251, 253, 0.94);
-  --color-card-border: rgba(29, 29, 31, 0.1);
-  --color-surface-highlight: rgba(255, 255, 255, 0.9);
+  --color-header-bg: rgba(255, 255, 255, 0.84);
+  --color-overlay-backdrop: rgba(3, 23, 38, 0.48);
+  --color-card-bg: rgba(247, 251, 252, 0.88);
+  --color-card-2-bg: rgba(255, 255, 255, 0.96);
+  --color-popover-bg: rgba(255, 255, 255, 0.97);
+  --color-card-border: rgba(3, 23, 38, 0.1);
+  --color-surface-highlight: rgba(255, 255, 255, 0.92);
   --backdrop-card: blur(20px);
   --color-hero-glow: radial-gradient(
     ellipse 80% 55% at 50% -10%,
-    rgba(31, 155, 182, 0.11) 0%,
-    rgba(31, 155, 182, 0.03) 45%,
+    rgba(172, 218, 228, 0.32) 0%,
+    rgba(31, 155, 182, 0.06) 45%,
     transparent 75%
   );
 
   /* Semantic Status */
-  --color-success: #1d8f3e;
-  --color-success-tint: rgba(29, 143, 62, 0.1);
-  --color-warning: #b25e00;
-  --color-warning-tint: rgba(178, 94, 0, 0.1);
-  --color-error: #d70015;
-  --color-error-tint: rgba(215, 0, 21, 0.1);
+  --color-success: #167a36;
+  --color-success-tint: rgba(22, 122, 54, 0.1);
+  --color-warning: #9e5300;
+  --color-warning-tint: rgba(158, 83, 0, 0.1);
+  --color-error: #c70014;
+  --color-error-tint: rgba(199, 0, 20, 0.1);
 
   /* Shadows */
   --shadow-inset: inset 0 1px 0 var(--color-surface-highlight);
-  --shadow-card: 0 4px 16px rgba(29, 29, 31, 0.04), 0 1px 2px rgba(29, 29, 31, 0.03);
-  --shadow-hover: 0 16px 40px rgba(29, 29, 31, 0.08);
-  --shadow-popover: 0 20px 48px rgba(29, 29, 31, 0.14);
+  --shadow-card: 0 4px 16px rgba(3, 23, 38, 0.05), 0 1px 2px rgba(3, 23, 38, 0.04);
+  --shadow-hover: 0 16px 36px rgba(3, 23, 38, 0.09);
+  --shadow-popover: 0 20px 48px rgba(3, 23, 38, 0.16);
 
   /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Hind Siliguri", "Noto Sans Bengali";
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Noto Sans Bengali", "Hind Siliguri";
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   --text-display: 64px;
@@ -104,47 +111,47 @@
   --color-surface-2: #0a2a42;
   --color-text: #f7fbfc;
   --color-text-secondary: #b7d6df;
-  --color-border: rgba(172, 218, 228, 0.22);
-  --color-input-border: rgba(172, 218, 228, 0.5);
+  --color-border: rgba(172, 218, 228, 0.24);
+  --color-input-border: rgba(172, 218, 228, 0.48);
   --color-border-subtle: rgba(172, 218, 228, 0.12);
 
   /* Brand Accent Dark */
   --color-accent: #1f9bb6;
-  --color-accent-strong: #1f9bb6;
-  --color-accent-tint: rgba(31, 155, 182, 0.16);
+  --color-accent-strong: #0392af;
+  --color-accent-tint: rgba(31, 155, 182, 0.18);
   --color-primary-bg: #1f9bb6;
-  --color-primary-bg-hover: #2ab0ce;
+  --color-primary-bg-hover: #38b0cb;
   --color-primary-text: #031726;
-  --color-link: #1f9bb6;
+  --color-link: #5ec5db;
 
   /* Glass Surfaces Dark */
-  --color-header-bg: rgba(3, 23, 38, 0.8);
-  --color-overlay-backdrop: rgba(2, 14, 24, 0.72);
-  --color-card-bg: rgba(6, 33, 52, 0.7);
-  --color-card-2-bg: rgba(10, 42, 66, 0.72);
-  --color-popover-bg: rgba(8, 34, 54, 0.94);
-  --color-card-border: rgba(172, 218, 228, 0.15);
+  --color-header-bg: rgba(3, 23, 38, 0.84);
+  --color-overlay-backdrop: rgba(1, 11, 19, 0.74);
+  --color-card-bg: rgba(6, 33, 52, 0.74);
+  --color-card-2-bg: rgba(10, 42, 66, 0.78);
+  --color-popover-bg: rgba(8, 34, 54, 0.96);
+  --color-card-border: rgba(172, 218, 228, 0.16);
   --color-surface-highlight: rgba(172, 218, 228, 0.1);
   --color-hero-glow: radial-gradient(
     ellipse 80% 55% at 50% -10%,
-    rgba(31, 155, 182, 0.18) 0%,
+    rgba(31, 155, 182, 0.2) 0%,
     rgba(31, 155, 182, 0.05) 45%,
     transparent 75%
   );
 
   /* Semantic Status Dark */
   --color-success: #30d158;
-  --color-success-tint: rgba(48, 209, 88, 0.14);
+  --color-success-tint: rgba(48, 209, 88, 0.15);
   --color-warning: #ff9f0a;
-  --color-warning-tint: rgba(255, 159, 10, 0.14);
-  --color-error: #ff453a;
-  --color-error-tint: rgba(255, 69, 58, 0.14);
+  --color-warning-tint: rgba(255, 159, 10, 0.15);
+  --color-error: #ff5b52;
+  --color-error-tint: rgba(255, 91, 82, 0.15);
 
   /* Shadows Dark */
   --shadow-inset: inset 0 1px 0 var(--color-surface-highlight);
-  --shadow-card: 0 10px 28px rgba(1, 10, 18, 0.28), 0 1px 2px rgba(1, 10, 18, 0.36);
-  --shadow-hover: 0 18px 44px rgba(1, 10, 18, 0.45);
-  --shadow-popover: 0 24px 56px rgba(1, 10, 18, 0.6);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 18px 44px rgba(0, 0, 0, 0.48);
+  --shadow-popover: 0 24px 56px rgba(0, 0, 0, 0.62);
 }
 
 html[lang="bn"] {

@@ -251,7 +251,6 @@ export function VerifyEmailPage() {
       }
     >
       <div className="flex flex-col gap-5">
-        {error && <Alert variant="error">{error}</Alert>}
         {infoNotice && (
           <Alert variant="info" title="Email verification">
             {infoNotice}
@@ -262,6 +261,7 @@ export function VerifyEmailPage() {
           <OtpInput
             label="6-digit verification code"
             value={otpCode}
+            error={error}
             disabled={verifyingCode || checking}
             onChange={(val) => {
               setOtpCode(val);
@@ -273,7 +273,7 @@ export function VerifyEmailPage() {
             autoFocus={!linkToken}
           />
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+          <div className="flex flex-wrap-reverse items-center justify-end gap-3 pt-1">
             <Button
               type="button"
               variant="secondary"
@@ -298,14 +298,14 @@ export function VerifyEmailPage() {
 
         <div
           style={{ borderColor: 'var(--color-border-subtle)' }}
-          className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[14px]"
+          className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[14px]"
         >
           <button
             type="button"
             disabled={cooldownActive || resending}
             onClick={handleResend}
             style={{ color: cooldownActive ? 'var(--color-text-secondary)' : 'var(--color-link)' }}
-            className="font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex min-h-[44px] items-center font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
           >
             {cooldownActive ? `Resend verification email in ${formattedTime}` : 'Resend verification email'}
           </button>
@@ -319,7 +319,7 @@ export function VerifyEmailPage() {
                 : undefined
             }
             style={{ color: 'var(--color-link)' }}
-            className="font-semibold hover:underline"
+            className="inline-flex min-h-[44px] items-center font-semibold hover:underline"
           >
             Back to sign in
           </Link>

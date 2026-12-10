@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Mail, Phone, User } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AtSign, Camera, Mail, Phone, User } from 'lucide-react';
 import { AccountLayout } from '../../layouts/AccountLayout';
 import { Card } from '../../design/components/Card';
 import { Avatar } from '../../design/components/Avatar';
@@ -18,6 +18,51 @@ import { useBackend } from '../../lib/useBackend';
 import { RESEND_COOLDOWN_SECONDS, useResendCooldown } from '../../lib/resendCooldown';
 import { ServiceError } from '../../services/types';
 
+async function compactImageToDataUri(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Selected file could not be loaded as an image.'));
+      el.src = objectUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Image processing is not supported in this browser.');
+    }
+
+    for (const size of [48, 32, 24]) {
+      canvas.width = size;
+      canvas.height = size;
+      ctx.clearRect(0, 0, size, size);
+      const minSide = Math.min(img.naturalWidth || size, img.naturalHeight || size);
+      const sx = Math.max(0, ((img.naturalWidth || size) - minSide) / 2);
+      const sy = Math.max(0, ((img.naturalHeight || size) - minSide) / 2);
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+      for (const quality of [0.75, 0.55, 0.35]) {
+        const webp = canvas.toDataURL('image/webp', quality);
+        if (webp.startsWith('data:image/webp;base64,') && webp.length <= 512) {
+          return webp;
+        }
+        const jpeg = canvas.toDataURL('image/jpeg', quality);
+        if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length <= 512) {
+          return jpeg;
+        }
+      }
+    }
+
+    throw new Error(
+      'This image is too detailed to store inline (512-character limit). Enter a hosted HTTPS image URL instead.'
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function ProfilePage() {
   const backend = useBackend();
   const { user, setSignedInUser } = useAuth();
@@ -26,6 +71,15 @@ export function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
+
+  // Photo modal
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoUrlInput, setPhotoUrlInput] = useState('');
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+
+  // Name modal
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name ?? '');
   const [nameSaving, setNameSaving] = useState(false);
@@ -47,45 +101,91 @@ export function ProfilePage() {
     clearCooldown: clearEmailCooldown,
   } = useResendCooldown('email-change', newEmail);
 
-  useEffect(() => {
-    let active = true;
-    backend.users
-      .getProfile()
-      .then((profile) => {
-        if (!active) return;
-        setSignedInUser(profile);
-        setNameInput(profile.name);
-      })
-      .finally(() => {
-        if (active) setPageLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadProfile = useCallback(async () => {
+    setPageLoading(true);
+    setPageError('');
+    try {
+      const profile = await backend.users.getProfile();
+      setSignedInUser(profile);
+      setNameInput(profile.name);
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : 'Unable to load profile.');
+    } finally {
+      setPageLoading(false);
+    }
   }, [backend, setSignedInUser]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
 
   const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result === 'string') {
-        const updated = await backend.users.updateAvatar(reader.result);
-        setSignedInUser(updated);
-        showToast('Profile photo updated.', 'success');
-      }
-    };
-    reader.readAsDataURL(file);
+    setPhotoError('');
+    setPhotoSaving(true);
+    try {
+      const compactDataUri = await compactImageToDataUri(file);
+      const updated = await backend.users.updateAvatar(compactDataUri);
+      setSignedInUser(updated);
+      setPhotoModalOpen(false);
+      showToast('Profile photo updated.', 'success');
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Unable to update profile photo.');
+    } finally {
+      setPhotoSaving(false);
+    }
+  };
+
+  const handleSavePhotoUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPhotoError('');
+    const trimmed = photoUrlInput.trim();
+    if (!trimmed) {
+      setPhotoError('Enter an HTTPS image URL or upload an image file.');
+      return;
+    }
+    if (!/^https:\/\//i.test(trimmed)) {
+      setPhotoError('Photo URL must begin with https://.');
+      return;
+    }
+    if (trimmed.length > 512) {
+      setPhotoError('Photo URL must be 512 characters or fewer.');
+      return;
+    }
+
+    setPhotoSaving(true);
+    try {
+      const updated = await backend.users.updateAvatar(trimmed);
+      setSignedInUser(updated);
+      setPhotoModalOpen(false);
+      showToast('Profile photo updated.', 'success');
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Unable to update profile photo.');
+    } finally {
+      setPhotoSaving(false);
+    }
   };
 
   const handleRemoveAvatar = async () => {
-    const updated = await backend.users.updateAvatar(null);
-    setSignedInUser(updated);
-    showToast('Profile photo removed.', 'info');
+    if (photoSaving) return;
+    setPhotoSaving(true);
+    try {
+      const updated = await backend.users.updateAvatar(null);
+      setSignedInUser(updated);
+      setPhotoModalOpen(false);
+      showToast('Profile photo removed.', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to remove profile photo.', 'error');
+    } finally {
+      setPhotoSaving(false);
+    }
   };
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (nameSaving) return;
     setNameError('');
     if (!nameInput.trim()) {
       setNameError('Display name cannot be empty.');
@@ -106,6 +206,7 @@ export function ProfilePage() {
 
   const handleEmailRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (emailSaving) return;
     setEmailError('');
     setEmailInfoNotice('');
     if (!newEmail.trim() || !newEmail.includes('@')) {
@@ -162,6 +263,7 @@ export function ProfilePage() {
 
   const handleEmailVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (emailSaving) return;
     setEmailError('');
     setEmailInfoNotice('');
     setEmailSaving(true);
@@ -193,10 +295,22 @@ export function ProfilePage() {
           </p>
         </div>
 
+        {pageError && (
+          <Alert variant="error" title="Could not load personal info">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+              <span>{pageError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadProfile()}>
+                Retry
+              </Button>
+            </div>
+          </Alert>
+        )}
+
         <Card variant="surface" padding="lg">
           {pageLoading ? (
             <div className="flex flex-col gap-4">
               <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
             </div>
@@ -214,24 +328,27 @@ export function ProfilePage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleAvatarFile}
-                    className="hidden"
-                    aria-label="Upload profile photo"
-                  />
                   <Button
                     variant="secondary"
                     size="sm"
                     leftIcon={<Camera className="h-3.5 w-3.5" />}
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => {
+                      setPhotoError('');
+                      setPhotoUrlInput(
+                        user?.avatarUrl && /^https:\/\//i.test(user.avatarUrl) ? user.avatarUrl : ''
+                      );
+                      setPhotoModalOpen(true);
+                    }}
                   >
                     {copy.uploadPhoto}
                   </Button>
                   {user?.avatarUrl && (
-                    <Button variant="text" size="sm" onClick={handleRemoveAvatar}>
+                    <Button
+                      variant="text"
+                      size="sm"
+                      disabled={photoSaving}
+                      onClick={() => void handleRemoveAvatar()}
+                    >
                       {copy.removePhoto}
                     </Button>
                   )}
@@ -258,7 +375,21 @@ export function ProfilePage() {
                 }
               />
 
-              {/* Primary Email */}
+              {/* Opastar Identity (Username / @opastar.com) */}
+              {(user?.username || user?.opastarEmail) && (
+                <ListRow
+                  icon={<AtSign className="h-4.5 w-4.5" />}
+                  title="Opastar identity"
+                  meta={<Badge variant="neutral">Account ID</Badge>}
+                  subtitle={
+                    user.opastarEmail && user.username
+                      ? `${user.opastarEmail} (@${user.username})`
+                      : user.opastarEmail || `@${user.username}`
+                  }
+                />
+              )}
+
+              {/* Primary / Recovery Email */}
               <ListRow
                 icon={<Mail className="h-4.5 w-4.5" />}
                 title={copy.emailLabel}
@@ -295,10 +426,74 @@ export function ProfilePage() {
         </Card>
       </div>
 
+      {/* Edit Photo Modal */}
+      <Modal
+        open={photoModalOpen}
+        onClose={() => !photoSaving && setPhotoModalOpen(false)}
+        title="Change profile photo"
+        description="Use a hosted HTTPS image URL or upload a compact image from your device."
+      >
+        <div className="flex flex-col gap-4">
+          {photoError && <Alert variant="error">{photoError}</Alert>}
+
+          <div className="flex items-center gap-4">
+            <Avatar name={user?.name ?? 'Opastar'} src={user?.avatarUrl} size="lg" />
+            <div className="flex flex-col gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleAvatarFile}
+                className="hidden"
+                aria-label="Upload profile photo"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={photoSaving}
+                leftIcon={<Camera className="h-3.5 w-3.5" />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Upload image file
+              </Button>
+              <p style={{ color: 'var(--color-text-secondary)' }} className="text-[12px]">
+                Automatically resized for compact avatar storage.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSavePhotoUrl} className="flex flex-col gap-4 border-t pt-4" style={{ borderColor: 'var(--color-border-subtle)' }}>
+            <Input
+              type="url"
+              label="Or paste an HTTPS image URL"
+              placeholder="https://example.com/avatar.png"
+              value={photoUrlInput}
+              disabled={photoSaving}
+              onChange={(e) => {
+                setPhotoUrlInput(e.target.value);
+                if (photoError) setPhotoError('');
+              }}
+            />
+            <div className="flex flex-wrap-reverse justify-end gap-3">
+              <Button
+                variant="secondary"
+                disabled={photoSaving}
+                onClick={() => setPhotoModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={photoSaving}>
+                Save photo URL
+              </Button>
+            </div>
+          </form>
+        </div>
+      </Modal>
+
       {/* Edit Name Modal */}
       <Modal
         open={nameModalOpen}
-        onClose={() => setNameModalOpen(false)}
+        onClose={() => !nameSaving && setNameModalOpen(false)}
         title="Edit display name"
         description="This name appears across your Opastar Account and connected apps."
       >
@@ -306,13 +501,16 @@ export function ProfilePage() {
           <Input
             label="Full name"
             value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
+            onChange={(e) => {
+              setNameInput(e.target.value);
+              if (nameError) setNameError('');
+            }}
             error={nameError}
             autoComplete="name"
             autoFocus
           />
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" onClick={() => setNameModalOpen(false)}>
+          <div className="flex flex-wrap-reverse justify-end gap-3 pt-2">
+            <Button variant="secondary" disabled={nameSaving} onClick={() => setNameModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" loading={nameSaving}>
@@ -341,7 +539,7 @@ export function ProfilePage() {
       {/* Email Change + Link Verification Modal */}
       <Modal
         open={emailModalOpen}
-        onClose={() => setEmailModalOpen(false)}
+        onClose={() => !emailSaving && setEmailModalOpen(false)}
         title={emailStep === 'input' ? 'Change primary email' : 'Verification email sent'}
         description={
           emailStep === 'input'
@@ -357,12 +555,15 @@ export function ProfilePage() {
               label="New email address"
               placeholder="name@example.com"
               value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
+              onChange={(e) => {
+                setNewEmail(e.target.value);
+                if (emailError) setEmailError('');
+              }}
               autoComplete="email"
               autoFocus
             />
-            <div className="flex justify-end gap-3 pt-2">
-              <Button variant="secondary" onClick={() => setEmailModalOpen(false)}>
+            <div className="flex flex-wrap-reverse justify-end gap-3 pt-2">
+              <Button variant="secondary" disabled={emailSaving} onClick={() => setEmailModalOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" variant="primary" loading={emailSaving}>
@@ -406,7 +607,7 @@ export function ProfilePage() {
                       ? 'var(--color-text-secondary)'
                       : 'var(--color-link)',
                 }}
-                className="text-[14px] font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline cursor-pointer disabled:cursor-not-allowed"
               >
                 {emailResending
                   ? 'Sending verification email...'

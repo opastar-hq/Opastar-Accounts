@@ -11,6 +11,7 @@
     font-size: var(--text-body);
     line-height: var(--leading-body);
     letter-spacing: var(--tracking-body);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -121,7 +122,8 @@
     scroll-behavior: auto !important;
   }
 
-  .opastar-caret-blink {
+  .opastar-caret-blink,
+  .animate-pulse {
     animation: none !important;
     opacity: 1 !important;
   }

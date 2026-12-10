@@ -98,7 +98,7 @@ export function ProductSwitcher() {
           color: 'var(--color-text-secondary)',
           borderColor: open ? 'var(--color-accent)' : 'transparent',
         }}
-        className="opastar-transition inline-flex h-9 w-9 items-center justify-center rounded-full border hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)] cursor-pointer shrink-0"
+        className="opastar-transition inline-flex h-11 w-11 items-center justify-center rounded-full border hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)] cursor-pointer shrink-0"
       >
         <LayoutGrid className="h-4.5 w-4.5" />
       </button>

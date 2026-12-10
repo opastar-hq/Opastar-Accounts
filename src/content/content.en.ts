@@ -17,7 +17,7 @@ export const contentEn = {
     themeLabels: {
       light: 'Light',
       dark: 'Dark',
-      auto: 'Auto',
+      auto: 'System',
     },
   },
   footer: {
@@ -267,7 +267,7 @@ export const contentEn = {
       title: 'Preferences',
       subtitle: 'Personalize appearance and account communication settings.',
       themeTitle: 'Appearance',
-      themeBody: 'Choose Light, Midnight Ocean Dark, or Auto to follow your system preference.',
+      themeBody: 'Choose Light, Midnight Ocean Dark, or System to follow your device appearance.',
       notificationsTitle: 'Email notifications',
       securityAlertsTitle: 'Security alerts',
       securityAlertsBody: 'Critical notices about new sign-ins, password changes, and account recovery.',

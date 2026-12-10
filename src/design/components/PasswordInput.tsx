@@ -238,12 +238,27 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              const inputEl = internalRef.current;
+              const wasFocused = inputEl && document.activeElement === inputEl;
+              const pos = inputEl?.selectionStart ?? null;
               setVisible((v) => !v);
+              if (wasFocused && inputEl) {
+                window.requestAnimationFrame(() => {
+                  inputEl.focus({ preventScroll: true });
+                  if (pos !== null) {
+                    try {
+                      inputEl.setSelectionRange(pos, pos);
+                    } catch {
+                      // Ignore
+                    }
+                  }
+                });
+              }
             }}
             aria-label={visible ? 'Hide password' : 'Show password'}
             aria-pressed={visible}
             style={{ color: 'var(--color-text-secondary)' }}
-            className="opastar-transition absolute right-1.5 inline-flex h-9 w-9 items-center justify-center rounded-[10px] hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)] cursor-pointer"
+            className="opastar-transition absolute right-1 inline-flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)] cursor-pointer"
           >
             {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>

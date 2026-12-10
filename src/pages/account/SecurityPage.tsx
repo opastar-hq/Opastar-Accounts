@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Check,
   Copy,
   Download,
+  KeyRound,
   Lock,
   ShieldCheck,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ export function SecurityPage() {
   const copy = contentEn.account.security;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [state, setState] = useState<SecurityState | null>(null);
 
   // Re-auth gate state
@@ -59,23 +61,28 @@ export function SecurityPage() {
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [regeneratingCodes, setRegeneratingCodes] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    backend.security
-      .getSecurityState()
-      .then((res) => {
-        if (active) setState(res);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadSecurity = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await backend.security.getSecurityState();
+      setState(res);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to load security settings.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [backend]);
+
+  useEffect(() => {
+    void loadSecurity();
+  }, [loadSecurity]);
 
   const handlePasswordChangeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (passwordSaving) return;
     setPasswordError('');
     if (!evaluatePasswordStrength(newPassword).minLength) {
       setPasswordError('New password must be at least 12 characters.');
@@ -127,10 +134,16 @@ export function SecurityPage() {
 
   const handleConfirmMfa = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mfaSaving) return;
     setMfaError('');
+    const code = mfaCode.trim();
+    if (!/^\d{6}$/.test(code)) {
+      setMfaError('Enter all 6 digits from your authenticator app.');
+      return;
+    }
     setMfaSaving(true);
     try {
-      const updated = await backend.security.confirmMfaSetup(mfaCode);
+      const updated = await backend.security.confirmMfaSetup(code);
       setState(updated);
       setMfaModalOpen(false);
       setBackupModalOpen(true);
@@ -144,10 +157,14 @@ export function SecurityPage() {
 
   const handleCopyBackupCodes = async () => {
     if (!state) return;
-    await navigator.clipboard?.writeText(state.backupCodes.join('\n'));
-    setCopiedCodes(true);
-    showToast('Backup codes copied to clipboard.', 'success');
-    window.setTimeout(() => setCopiedCodes(false), 2000);
+    try {
+      await navigator.clipboard?.writeText(state.backupCodes.join('\n'));
+      setCopiedCodes(true);
+      showToast('Backup codes copied to clipboard.', 'success');
+      window.setTimeout(() => setCopiedCodes(false), 2000);
+    } catch {
+      showToast('Unable to copy backup codes to clipboard.', 'error');
+    }
   };
 
   const handleDownloadBackupCodes = () => {
@@ -180,9 +197,16 @@ export function SecurityPage() {
       setPasswordError('');
       setPasswordModalOpen(true);
     } else if (action.type === 'disable-mfa') {
-      const updated = await backend.security.disableMfa();
-      setState(updated);
-      showToast('Two-step verification turned off.', 'info');
+      try {
+        const updated = await backend.security.disableMfa();
+        setState(updated);
+        showToast('Two-step verification turned off.', 'info');
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Unable to turn off two-step verification.',
+          'error'
+        );
+      }
     }
   };
 
@@ -196,13 +220,29 @@ export function SecurityPage() {
           </p>
         </div>
 
-        {/* Password & 2-Step Card */}
+        {loadError && (
+          <Alert variant="error" title="Could not load security details">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+              <span>{loadError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadSecurity()}>
+                Retry
+              </Button>
+            </div>
+          </Alert>
+        )}
+
+        {/* Password, 2-Step & Passkeys Card */}
         <Card variant="surface" padding="lg">
-          {loading || !state ? (
+          {loading ? (
             <div className="flex flex-col gap-4">
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-14 w-full" />
             </div>
+          ) : !state ? (
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
+              Security settings are unavailable right now.
+            </p>
           ) : (
             <div style={{ borderColor: 'var(--color-border-subtle)' }} className="divide-y">
               <ListRow
@@ -260,6 +300,17 @@ export function SecurityPage() {
                   )
                 }
               />
+
+              <ListRow
+                icon={<KeyRound className="h-4.5 w-4.5" />}
+                title="Passkeys"
+                meta={<Badge variant="neutral">Not yet supported</Badge>}
+                subtitle={
+                  state.passkeys.length > 0
+                    ? `${state.passkeys.length} registered key${state.passkeys.length === 1 ? '' : 's'} · WebAuthn self-service is unavailable`
+                    : 'Hardware and platform passkey enrollment requires server WebAuthn support and is not yet available.'
+                }
+              />
             </div>
           )}
         </Card>
@@ -267,13 +318,13 @@ export function SecurityPage() {
         {/* Recent Security Activity */}
         <Card variant="surface" padding="lg">
           <h2 className="type-h3 text-[19px] mb-3">{copy.activityTitle}</h2>
-          {loading || !state ? (
+          {loading ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
-          ) : state.recentActivity.length === 0 ? (
+          ) : !state || state.recentActivity.length === 0 ? (
             <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px]">
               No recent security events recorded.
             </p>
@@ -380,7 +431,7 @@ export function SecurityPage() {
       {/* Change Password Modal */}
       <Modal
         open={passwordModalOpen}
-        onClose={() => setPasswordModalOpen(false)}
+        onClose={() => !passwordSaving && setPasswordModalOpen(false)}
         title="Change password"
         description="Choose a strong password at least 12 characters long."
       >
@@ -390,7 +441,10 @@ export function SecurityPage() {
             label="New password"
             autoComplete="new-password"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={(e) => {
+              setNewPassword(e.target.value);
+              if (passwordError) setPasswordError('');
+            }}
             showStrengthMeter
             autoFocus
           />
@@ -398,10 +452,17 @@ export function SecurityPage() {
             label="Confirm new password"
             autoComplete="new-password"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (passwordError) setPasswordError('');
+            }}
           />
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" onClick={() => setPasswordModalOpen(false)}>
+          <div className="flex flex-wrap-reverse justify-end gap-3 pt-2">
+            <Button
+              variant="secondary"
+              disabled={passwordSaving}
+              onClick={() => setPasswordModalOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" variant="primary" loading={passwordSaving}>
@@ -414,13 +475,11 @@ export function SecurityPage() {
       {/* Authenticator Setup Modal */}
       <Modal
         open={mfaModalOpen}
-        onClose={() => setMfaModalOpen(false)}
+        onClose={() => !mfaSaving && setMfaModalOpen(false)}
         title="Set up two-step verification"
         description="Scan this QR code with your authenticator app or enter the setup key manually."
       >
         <form onSubmit={handleConfirmMfa} className="flex flex-col gap-4">
-          {mfaError && <Alert variant="error">{mfaError}</Alert>}
-
           <div
             style={{
               backgroundColor: 'var(--color-surface-2)',
@@ -450,11 +509,20 @@ export function SecurityPage() {
           <OtpInput
             label="Enter 6-digit code from your app"
             value={mfaCode}
-            onChange={setMfaCode}
+            error={mfaError}
+            disabled={mfaSaving}
+            onChange={(val) => {
+              setMfaCode(val);
+              if (mfaError) setMfaError('');
+            }}
           />
 
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" onClick={() => setMfaModalOpen(false)}>
+          <div className="flex flex-wrap-reverse justify-end gap-3 pt-2">
+            <Button
+              variant="secondary"
+              disabled={mfaSaving}
+              onClick={() => setMfaModalOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" variant="primary" loading={mfaSaving}>
@@ -467,46 +535,56 @@ export function SecurityPage() {
       {/* Backup Codes Modal */}
       <Modal
         open={backupModalOpen}
-        onClose={() => setBackupModalOpen(false)}
+        onClose={() => !regeneratingCodes && setBackupModalOpen(false)}
         title="One-time backup codes"
         description="Store these single-use recovery codes securely in case you lose access to your authenticator."
       >
         <div className="flex flex-col gap-4">
-          <div
-            style={{
-              backgroundColor: 'var(--color-surface-2)',
-              borderColor: 'var(--color-card-border)',
-            }}
-            className="grid grid-cols-2 gap-2.5 rounded-[14px] border p-4"
-          >
-            {state?.backupCodes.map((code) => (
-              <code
-                key={code}
-                className="tabular-nums text-center text-[14px] sm:text-[15px] font-semibold tracking-wider py-1"
-              >
-                {code}
-              </code>
-            ))}
-          </div>
+          {state?.backupCodes && state.backupCodes.length > 0 ? (
+            <div
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-card-border)',
+              }}
+              className="grid grid-cols-2 gap-2.5 rounded-[14px] border p-4"
+            >
+              {state.backupCodes.map((code) => (
+                <code
+                  key={code}
+                  className="tabular-nums text-center text-[14px] sm:text-[15px] font-semibold tracking-wider py-1"
+                >
+                  {code}
+                </code>
+              ))}
+            </div>
+          ) : (
+            <Alert variant="info" title="Backup codes are hidden">
+              For security, existing backup codes cannot be viewed after initial setup. Generate a new set below if you need fresh codes.
+            </Alert>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={copiedCodes ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                onClick={handleCopyBackupCodes}
-              >
-                {copiedCodes ? 'Copied' : 'Copy'}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<Download className="h-3.5 w-3.5" />}
-                onClick={handleDownloadBackupCodes}
-              >
-                Download
-              </Button>
+              {state?.backupCodes && state.backupCodes.length > 0 && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={copiedCodes ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    onClick={handleCopyBackupCodes}
+                  >
+                    {copiedCodes ? 'Copied' : 'Copy'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Download className="h-3.5 w-3.5" />}
+                    onClick={handleDownloadBackupCodes}
+                  >
+                    Download
+                  </Button>
+                </>
+              )}
             </div>
             <Button
               variant="text"
@@ -518,6 +596,11 @@ export function SecurityPage() {
                   const updated = await backend.security.regenerateBackupCodes();
                   setState(updated);
                   showToast('New backup codes generated.', 'success');
+                } catch (err) {
+                  showToast(
+                    err instanceof Error ? err.message : 'Unable to regenerate backup codes.',
+                    'error'
+                  );
                 } finally {
                   setRegeneratingCodes(false);
                 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import { Card } from '../../design/components/Card';
 import { Avatar } from '../../design/components/Avatar';
 import { Badge } from '../../design/components/Badge';
 import { Button } from '../../design/components/Button';
+import { Alert } from '../../design/components/Alert';
 import { ListRow } from '../../design/components/ListRow';
 import { ProductIcon } from '../../design/components/ProductIcon';
 import { Skeleton } from '../../design/components/Skeleton';
@@ -29,30 +30,35 @@ export function OverviewPage() {
   const copy = contentEn.account.overview;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [security, setSecurity] = useState<SecurityState | null>(null);
   const [devices, setDevices] = useState<SessionDevice[]>([]);
   const [products, setProducts] = useState<ConnectedProduct[]>([]);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      backend.security.getSecurityState(),
-      backend.sessions.listDevices(),
-      backend.preferences.listConnectedProducts(),
-    ])
-      .then(([sec, devs, prods]) => {
-        if (!active) return;
-        setSecurity(sec);
-        setDevices(devs);
-        setProducts(prods);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const [sec, devs, prods] = await Promise.all([
+        backend.security.getSecurityState(),
+        backend.sessions.listDevices(),
+        backend.preferences.listConnectedProducts(),
+      ]);
+      setSecurity(sec);
+      setDevices(devs);
+      setProducts(prods);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to load account summary right now.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [backend]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
 
   const checkupItems = [
     {
@@ -81,24 +87,54 @@ export function OverviewPage() {
     <AccountLayout>
       <div className="flex flex-col gap-6">
         {/* Greeting Header */}
-        <section className="flex items-center gap-4">
+        <section className="flex items-start sm:items-center gap-4">
           <Avatar name={user?.name ?? 'Opastar'} src={user?.avatarUrl} size="xl" />
-          <div className="min-w-0">
-            <h1 className="type-h2 text-[28px] sm:text-[32px] break-words">
+          <div className="min-w-0 flex-1">
+            <h1 className="type-h2 text-[26px] sm:text-[32px] break-words">
               {copy.greetingPrefix} {user?.name?.split(' ')[0] || 'there'}
             </h1>
-            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[15px] mt-0.5">
+            {(user?.opastarEmail || user?.username || user?.email) && (
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[13px] sm:text-[14px]">
+                {user?.opastarEmail ? (
+                  <span style={{ color: 'var(--color-text)' }} className="font-semibold break-all">
+                    {user.opastarEmail}
+                  </span>
+                ) : user?.username ? (
+                  <span style={{ color: 'var(--color-text)' }} className="font-semibold break-all">
+                    @{user.username}
+                  </span>
+                ) : null}
+                {user?.email && user.email !== user.opastarEmail && (
+                  <span style={{ color: 'var(--color-text-secondary)' }} className="break-all">
+                    {user.email}
+                  </span>
+                )}
+                {user?.emailVerified && <Badge variant="success">Verified</Badge>}
+              </div>
+            )}
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] sm:text-[15px] mt-1">
               {copy.subtitle}
             </p>
           </div>
         </section>
+
+        {loadError && (
+          <Alert variant="error" title="Could not refresh account overview">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+              <span>{loadError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadOverview()}>
+                Retry
+              </Button>
+            </div>
+          </Alert>
+        )}
 
         {/* Security Checkup Card */}
         <Card variant="surface" padding="lg">
           {loading ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-72" />
+              <Skeleton className="h-4 w-72 max-w-full" />
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
@@ -194,33 +230,39 @@ export function OverviewPage() {
                 to: '/account/profile',
                 title: 'Personal info',
                 desc: user?.email || 'Name and primary email',
+                isLoadingDesc: false,
                 Icon: User,
               },
               {
                 to: '/account/security',
                 title: 'Password & 2-step',
-                desc: security?.mfaEnabled
-                  ? `2-step active · ${security.backupCodesRemaining} backup codes`
-                  : `2-step off · Password updated ${security?.passwordLastUpdated ?? ''}`,
+                desc: security
+                  ? security.mfaEnabled
+                    ? `2-step active · ${security.backupCodesRemaining} backup codes`
+                    : `2-step off · Password updated ${security.passwordLastUpdated}`
+                  : 'Password and authenticator settings',
+                isLoadingDesc: loading,
                 Icon: ShieldCheck,
               },
               {
                 to: '/account/devices',
                 title: 'Signed-in devices',
                 desc: `${devices.length} active session${devices.length === 1 ? '' : 's'}`,
+                isLoadingDesc: loading,
                 Icon: Laptop,
               },
               {
                 to: '/account/privacy',
                 title: 'Privacy & data export',
                 desc: 'Download archive or manage account',
+                isLoadingDesc: false,
                 Icon: Database,
               },
-            ].map(({ to, title, desc, Icon }) => (
+            ].map(({ to, title, desc, isLoadingDesc, Icon }) => (
               <Link key={to} to={to} className="block group">
                 <Card variant="surface-2" padding="md" hoverable className="h-full">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span
                         style={{
                           backgroundColor: 'var(--color-accent-tint)',
@@ -230,14 +272,18 @@ export function OverviewPage() {
                       >
                         <Icon className="h-4.5 w-4.5" />
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-semibold truncate">{title}</p>
-                        <p
-                          style={{ color: 'var(--color-text-secondary)' }}
-                          className="text-[13px] truncate tabular-nums"
-                        >
-                          {desc}
-                        </p>
+                        {isLoadingDesc ? (
+                          <Skeleton className="h-4 w-36 mt-1" />
+                        ) : (
+                          <p
+                            style={{ color: 'var(--color-text-secondary)' }}
+                            className="text-[13px] truncate tabular-nums"
+                          >
+                            {desc}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <ArrowRight
@@ -263,7 +309,7 @@ export function OverviewPage() {
             <Link
               to="/account/products"
               style={{ color: 'var(--color-link)' }}
-              className="text-[14px] font-semibold hover:underline"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
             >
               {copy.viewAllProducts}
             </Link>

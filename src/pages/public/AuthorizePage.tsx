@@ -5,6 +5,7 @@ import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
 import { Alert } from '../../design/components/Alert';
 import { ProductIcon } from '../../design/components/ProductIcon';
+import { Skeleton } from '../../design/components/Skeleton';
 import { contentEn } from '../../content/content.en';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
@@ -183,11 +184,14 @@ export function AuthorizePage() {
           style={{
             backgroundColor: 'var(--color-surface-2)',
             borderColor: 'var(--color-card-border)',
-            color: 'var(--color-text-secondary)',
           }}
-          className="rounded-[14px] border px-4 py-6 text-[14px]"
+          className="flex flex-col gap-3 rounded-[14px] border p-5"
+          aria-busy="true"
+          aria-label="Verifying authorization request"
         >
-          Preparing authorization details...
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
         </div>
       </PublicAuthLayout>
     );

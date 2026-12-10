@@ -20,6 +20,7 @@ export function PrivacyPage() {
   const copy = contentEn.account.privacy;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [dataExport, setDataExport] = useState<DataExportState>({
     status: 'idle',
     requestedAt: null,
@@ -39,22 +40,25 @@ export function PrivacyPage() {
   const [deleteError, setDeleteError] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    backend.preferences
-      .getPrivacyState()
-      .then((res) => {
-        if (!active) return;
-        setDataExport(res.dataExport);
-        setDeletion(res.deletion);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadPrivacy = React.useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await backend.preferences.getPrivacyState();
+      setDataExport(res.dataExport);
+      setDeletion(res.deletion);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to load privacy settings.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [backend]);
+
+  useEffect(() => {
+    void loadPrivacy();
+  }, [loadPrivacy]);
 
   const handleRequestExport = async () => {
     setExportLoading(true);
@@ -127,6 +131,10 @@ export function PrivacyPage() {
       setDeletion(updated);
       setDeleteOpen(false);
       showToast('Account deletion scheduled with a 30-day grace period.', 'info');
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Unable to schedule account deletion.'
+      );
     } finally {
       setDeleteBusy(false);
     }
@@ -138,6 +146,11 @@ export function PrivacyPage() {
       const updated = await backend.preferences.cancelAccountDeletion();
       setDeletion(updated);
       showToast('Account deletion cancelled.', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to cancel scheduled deletion.',
+        'error'
+      );
     } finally {
       setDeleteBusy(false);
     }
@@ -152,6 +165,17 @@ export function PrivacyPage() {
             {copy.subtitle}
           </p>
         </div>
+
+        {loadError && (
+          <Alert variant="error" title="Could not load privacy settings">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+              <span>{loadError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadPrivacy()}>
+                Retry
+              </Button>
+            </div>
+          </Alert>
+        )}
 
         {loading ? (
           <div className="flex flex-col gap-4">

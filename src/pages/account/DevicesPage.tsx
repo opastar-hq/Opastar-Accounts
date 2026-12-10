@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Laptop, Smartphone, Tablet } from 'lucide-react';
 import { AccountLayout } from '../../layouts/AccountLayout';
 import { Card } from '../../design/components/Card';
@@ -24,31 +24,36 @@ export function DevicesPage() {
   const copy = contentEn.account.devices;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [devices, setDevices] = useState<SessionDevice[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [signingOutAll, setSigningOutAll] = useState(false);
   const [confirmDevice, setConfirmDevice] = useState<SessionDevice | null>(null);
   const [confirmSignOutOthers, setConfirmSignOutOthers] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    backend.sessions
-      .listDevices()
-      .then((list) => {
-        if (active) setDevices(list);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadDevices = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const list = await backend.sessions.listDevices();
+      setDevices(list);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to load signed-in devices.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [backend]);
+
+  useEffect(() => {
+    void loadDevices();
+  }, [loadDevices]);
 
   const otherDevicesCount = devices.filter((d) => !d.isCurrent).length;
 
   const handleSignOutDevice = async () => {
-    if (!confirmDevice) return;
+    if (!confirmDevice || busyId) return;
     const target = confirmDevice;
     setBusyId(target.id);
     try {
@@ -56,18 +61,29 @@ export function DevicesPage() {
       setDevices(updated);
       setConfirmDevice(null);
       showToast(`Signed out ${target.deviceName}.`, 'info');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : `Unable to sign out ${target.deviceName}.`,
+        'error'
+      );
     } finally {
       setBusyId(null);
     }
   };
 
   const handleSignOutOthers = async () => {
+    if (signingOutAll) return;
     setSigningOutAll(true);
     try {
       const updated = await backend.sessions.signOutOtherDevices();
       setDevices(updated);
       setConfirmSignOutOthers(false);
       showToast('Signed out of all other devices.', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Unable to sign out other devices.',
+        'error'
+      );
     } finally {
       setSigningOutAll(false);
     }
@@ -95,6 +111,17 @@ export function DevicesPage() {
           )}
         </div>
 
+        {loadError && (
+          <Alert variant="error" title="Could not load active sessions">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+              <span>{loadError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadDevices()}>
+                Retry
+              </Button>
+            </div>
+          </Alert>
+        )}
+
         {loading ? (
           <div className="flex flex-col gap-4">
             <Skeleton className="h-28 w-full" rounded="lg" />
@@ -120,8 +147,10 @@ export function DevicesPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="text-[17px] font-semibold break-words">{device.deviceName}</h2>
-                          {device.isCurrent && (
+                          {device.isCurrent ? (
                             <Badge variant="accent">{copy.thisDeviceBadge}</Badge>
+                          ) : (
+                            <Badge variant="success">Active</Badge>
                           )}
                         </div>
                         <p
@@ -134,7 +163,7 @@ export function DevicesPage() {
                           style={{ color: 'var(--color-text-secondary)' }}
                           className="text-[13px] mt-1 tabular-nums break-words"
                         >
-                          {device.location} · {device.lastActive}
+                          {device.location} · Last active {device.lastActive}
                         </p>
                       </div>
                     </div>
@@ -144,6 +173,7 @@ export function DevicesPage() {
                         variant="secondary"
                         size="sm"
                         loading={busyId === device.id}
+                        disabled={Boolean(busyId) || signingOutAll}
                         onClick={() => setConfirmDevice(device)}
                         className="self-start sm:self-center shrink-0"
                       >
@@ -155,7 +185,7 @@ export function DevicesPage() {
               );
             })}
 
-            {otherDevicesCount === 0 && (
+            {!loadError && otherDevicesCount === 0 && (
               <Card variant="surface-2" padding="md">
                 <p className="text-[15px] font-semibold">{copy.emptyTitle}</p>
                 <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] mt-0.5">

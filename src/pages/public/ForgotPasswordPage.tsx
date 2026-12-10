@@ -30,6 +30,7 @@ export function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setServiceNotice('');
     setSubmitted(false);
 
@@ -84,6 +85,10 @@ export function ForgotPasswordPage() {
             type="email"
             name="email"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
             label={copy.emailLabel}
             value={email}
             onChange={(e) => {
@@ -93,7 +98,6 @@ export function ForgotPasswordPage() {
               if (submitted) setSubmitted(false);
             }}
             error={emailError}
-            autoFocus
           />
 
           <div className="flex flex-wrap-reverse items-center justify-between gap-3 pt-1">
@@ -106,7 +110,7 @@ export function ForgotPasswordPage() {
                 }
               }}
               style={{ color: 'var(--color-link)' }}
-              className="text-[14px] font-semibold hover:underline px-1 py-2"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
             >
               {copy.backToSignIn}
             </Link>

@@ -120,7 +120,7 @@ export function Header({ variant = 'auth' }: HeaderProps) {
                 style={{
                   borderColor: menuOpen ? 'var(--color-accent)' : 'transparent',
                 }}
-                className="opastar-transition inline-flex items-center rounded-full border p-0.5 hover:border-[var(--color-border)] cursor-pointer shrink-0"
+                className="opastar-transition inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border p-0.5 hover:border-[var(--color-border)] cursor-pointer shrink-0"
               >
                 <Avatar name={user.name} src={user.avatarUrl} size="sm" />
               </button>
@@ -168,7 +168,7 @@ export function Header({ variant = 'auth' }: HeaderProps) {
               to="/account"
               role="menuitem"
               onClick={() => setMenuOpen(false)}
-              className="opastar-transition flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
+              className="opastar-transition flex min-h-[44px] items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
             >
               <User className="h-4 w-4 shrink-0 opacity-75" />
               <span>{contentEn.header.accountMenu.manageAccount}</span>
@@ -177,7 +177,7 @@ export function Header({ variant = 'auth' }: HeaderProps) {
               to="/account/security"
               role="menuitem"
               onClick={() => setMenuOpen(false)}
-              className="opastar-transition flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
+              className="opastar-transition flex min-h-[44px] items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
             >
               <Shield className="h-4 w-4 shrink-0 opacity-75" />
               <span>{contentEn.header.accountMenu.security}</span>
@@ -186,7 +186,7 @@ export function Header({ variant = 'auth' }: HeaderProps) {
               to="/account/preferences"
               role="menuitem"
               onClick={() => setMenuOpen(false)}
-              className="opastar-transition flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
+              className="opastar-transition flex min-h-[44px] items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
             >
               <SlidersHorizontal className="h-4 w-4 shrink-0 opacity-75" />
               <span>{contentEn.header.accountMenu.preferences}</span>
@@ -202,7 +202,7 @@ export function Header({ variant = 'auth' }: HeaderProps) {
                 disabled={signingOut}
                 onClick={handleRequestSignOut}
                 style={{ color: 'var(--color-error)' }}
-                className="opastar-transition w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-error-tint)] cursor-pointer text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                className="opastar-transition w-full flex min-h-[44px] items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-error-tint)] cursor-pointer text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <LogOut className="h-4 w-4 shrink-0" />
                 <span>{contentEn.header.accountMenu.signOut}</span>

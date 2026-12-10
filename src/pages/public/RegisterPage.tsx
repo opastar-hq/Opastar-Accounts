@@ -188,6 +188,7 @@ export function RegisterPage() {
 
   const handleNextStep3 = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (checkingUsername || submitting) return;
     markAttempted(3);
     const res = validateUsername(username);
     setUsernameError(res.error);
@@ -294,6 +295,7 @@ export function RegisterPage() {
 
   const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     markAttempted(6);
     setServiceNotice('');
 
@@ -478,6 +480,31 @@ export function RegisterPage() {
   return (
     <PublicAuthLayout title={titles[step].title} subtitle={titles[step].subtitle}>
       <div className="flex flex-col gap-5">
+        {/* Step Progress Indicator */}
+        <div
+          aria-label={`Registration step ${step} of 6`}
+          className="flex items-center justify-between gap-3"
+        >
+          <span
+            style={{ color: 'var(--color-text-secondary)' }}
+            className="text-[12px] font-semibold tabular-nums whitespace-nowrap shrink-0"
+          >
+            Step {step} of 6
+          </span>
+          <div className="flex flex-1 items-center gap-1.5" aria-hidden="true">
+            {[1, 2, 3, 4, 5, 6].map((idx) => (
+              <span
+                key={idx}
+                style={{
+                  backgroundColor:
+                    idx <= step ? 'var(--color-accent-strong)' : 'var(--color-border-subtle)',
+                }}
+                className="opastar-transition h-1 flex-1 rounded-full"
+              />
+            ))}
+          </div>
+        </div>
+
         {step === 1 && (
           <form onSubmit={handleNextStep1} noValidate className="flex flex-col gap-4">
             <Input
@@ -486,11 +513,11 @@ export function RegisterPage() {
               type="text"
               name="firstName"
               autoComplete="given-name"
+              enterKeyHint="next"
               label="First name"
               value={firstName}
               onChange={(e) => handleFirstNameChange(e.target.value)}
               error={firstNameError}
-              autoFocus
             />
 
             <Input
@@ -498,17 +525,18 @@ export function RegisterPage() {
               type="text"
               name="lastName"
               autoComplete="family-name"
+              enterKeyHint="next"
               label="Last name (optional)"
               value={lastName}
               onChange={(e) => handleLastNameChange(e.target.value)}
               error={lastNameError}
             />
 
-            <div className="flex items-center justify-between gap-3 pt-4">
+            <div className="flex items-center justify-between gap-3 pt-2">
               <Link
                 to="/signin"
                 style={{ color: 'var(--color-link)' }}
-                className="text-[14px] font-semibold hover:underline py-2"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
               >
                 Sign in instead
               </Link>
@@ -540,9 +568,9 @@ export function RegisterPage() {
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
                       color: birthMonth ? 'var(--color-text)' : 'var(--color-text-secondary)',
-                      borderColor: dobError ? 'var(--color-error)' : 'var(--color-border)',
+                      borderColor: dobError ? 'var(--color-error)' : 'var(--color-input-border)',
                     }}
-                    className="opastar-transition w-full min-h-[46px] rounded-[10px] border px-3 text-[15px] focus:outline-none focus:border-[var(--color-accent)]"
+                    className="opastar-transition w-full min-h-[48px] rounded-[10px] border-[1.5px] px-3 text-[16px] focus:outline-none focus:border-[var(--color-accent)]"
                   >
                     <option value="">Month</option>
                     {MONTH_OPTIONS.map((m) => (
@@ -565,7 +593,9 @@ export function RegisterPage() {
                     id="reg-birth-day"
                     type="text"
                     inputMode="numeric"
-                    placeholder="Day"
+                    pattern="[0-9]*"
+                    maxLength={2}
+                    placeholder="DD"
                     value={birthDay}
                     onChange={(e) => handleBirthDayChange(e.target.value)}
                     aria-invalid={dobError ? true : undefined}
@@ -573,9 +603,9 @@ export function RegisterPage() {
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
                       color: 'var(--color-text)',
-                      borderColor: dobError ? 'var(--color-error)' : 'var(--color-border)',
+                      borderColor: dobError ? 'var(--color-error)' : 'var(--color-input-border)',
                     }}
-                    className="opastar-transition w-full min-h-[46px] rounded-[10px] border px-3 text-[15px] text-center placeholder:text-[var(--color-text-secondary)]/65 focus:outline-none focus:border-[var(--color-accent)]"
+                    className="opastar-transition tabular-nums w-full min-h-[48px] rounded-[10px] border-[1.5px] px-3 text-[16px] text-center placeholder:text-[var(--color-text-secondary)]/65 focus:outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
 
@@ -591,7 +621,9 @@ export function RegisterPage() {
                     id="reg-birth-year"
                     type="text"
                     inputMode="numeric"
-                    placeholder="Year"
+                    pattern="[0-9]*"
+                    maxLength={4}
+                    placeholder="YYYY"
                     value={birthYear}
                     onChange={(e) => handleBirthYearChange(e.target.value)}
                     aria-invalid={dobError ? true : undefined}
@@ -599,9 +631,9 @@ export function RegisterPage() {
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
                       color: 'var(--color-text)',
-                      borderColor: dobError ? 'var(--color-error)' : 'var(--color-border)',
+                      borderColor: dobError ? 'var(--color-error)' : 'var(--color-input-border)',
                     }}
-                    className="opastar-transition w-full min-h-[46px] rounded-[10px] border px-3 text-[15px] text-center placeholder:text-[var(--color-text-secondary)]/65 focus:outline-none focus:border-[var(--color-accent)]"
+                    className="opastar-transition tabular-nums w-full min-h-[48px] rounded-[10px] border-[1.5px] px-3 text-[16px] text-center placeholder:text-[var(--color-text-secondary)]/65 focus:outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
@@ -635,9 +667,9 @@ export function RegisterPage() {
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
                   color: gender ? 'var(--color-text)' : 'var(--color-text-secondary)',
-                  borderColor: genderError ? 'var(--color-error)' : 'var(--color-border)',
+                  borderColor: genderError ? 'var(--color-error)' : 'var(--color-input-border)',
                 }}
-                className="opastar-transition w-full min-h-[46px] rounded-[10px] border px-3 text-[15px] focus:outline-none focus:border-[var(--color-accent)]"
+                className="opastar-transition w-full min-h-[48px] rounded-[10px] border-[1.5px] px-3 text-[16px] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="">Select gender</option>
                 {GENDER_OPTIONS.map((g) => (
@@ -694,20 +726,17 @@ export function RegisterPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
+              enterKeyHint="next"
               label="Username"
               value={username}
               onChange={(e) => handleUsernameChange(e.target.value)}
               error={usernameError}
-              className="!pr-[128px]"
-              rightAdornment={
-                <span
-                  style={{ color: 'var(--color-text-secondary)' }}
-                  className="pointer-events-none select-none text-[15px] pr-2"
-                >
-                  @opastar.com
-                </span>
+              helperText={
+                !usernameError
+                  ? 'Use letters, numbers, or periods (3–48 characters).'
+                  : undefined
               }
-              autoFocus
+              suffix="@opastar.com"
             />
 
             {serviceNotice && (
@@ -735,11 +764,14 @@ export function RegisterPage() {
               type="email"
               name="recoveryEmail"
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               label="Recovery email address"
               value={recoveryEmail}
               onChange={(e) => handleRecoveryEmailChange(e.target.value)}
               error={recoveryEmailError}
-              autoFocus
             />
 
             <p style={{ color: 'var(--color-text-secondary)' }} className="text-[13px] leading-[1.45]">
@@ -764,18 +796,19 @@ export function RegisterPage() {
               initialVisualFocus
               name="new-password"
               autoComplete="new-password"
+              enterKeyHint="next"
               label="Password"
               value={password}
               onChange={(e) => handlePasswordChange(e.target.value)}
               error={passwordError}
               showStrengthMeter
-              autoFocus
             />
 
             <PasswordInput
               appearance="outlined"
               name="confirm-password"
               autoComplete="new-password"
+              enterKeyHint="next"
               label="Confirm password"
               value={confirmPassword}
               onChange={(e) => handleConfirmPasswordChange(e.target.value)}

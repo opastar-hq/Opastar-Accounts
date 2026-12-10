@@ -18,6 +18,7 @@ export function PreferencesPage() {
   const copy = contentEn.account.preferences;
 
   const [loading, setLoading] = useState(true);
+  const [savingPref, setSavingPref] = useState(false);
   const [prefs, setPrefs] = useState<NotificationPreferences>({
     securityAlerts: true,
     productUpdates: false,
@@ -30,22 +31,38 @@ export function PreferencesPage() {
       .then((res) => {
         if (active) setPrefs(res);
       })
+      .catch(() => {
+        if (active) showToast('Unable to load notification preferences.', 'error');
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [backend]);
+  }, [backend, showToast]);
 
   const handleToggleUpdates = async () => {
-    const next = !prefs.productUpdates;
+    if (savingPref) return;
+    const previous = prefs.productUpdates;
+    const next = !previous;
+    setSavingPref(true);
     setPrefs((prev) => ({ ...prev, productUpdates: next }));
-    await backend.preferences.updatePreferences({ productUpdates: next });
-    showToast(
-      next ? 'Product update emails enabled.' : 'Product update emails paused.',
-      'info'
-    );
+    try {
+      await backend.preferences.updatePreferences({ productUpdates: next });
+      showToast(
+        next ? 'Product update emails enabled.' : 'Product update emails paused.',
+        'info'
+      );
+    } catch (err) {
+      setPrefs((prev) => ({ ...prev, productUpdates: previous }));
+      showToast(
+        err instanceof Error ? err.message : 'Unable to save preference.',
+        'error'
+      );
+    } finally {
+      setSavingPref(false);
+    }
   };
 
   return (
@@ -76,7 +93,7 @@ export function PreferencesPage() {
                   <h2 className="type-h3 text-[19px]">{copy.themeTitle}</h2>
                   <Badge variant="neutral">
                     {theme === 'auto'
-                      ? `Auto (${resolvedTheme === 'dark' ? 'Midnight Ocean' : 'Light'})`
+                      ? `System (${resolvedTheme === 'dark' ? 'Midnight Ocean' : 'Light'})`
                       : theme === 'dark'
                       ? 'Midnight Ocean'
                       : 'Light'}

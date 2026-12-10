@@ -5,6 +5,7 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   helperText?: string;
   error?: string;
   rightAdornment?: React.ReactNode;
+  suffix?: string;
   appearance?: 'default' | 'outlined';
   /**
    * Visually focuses the outlined field with a blinking cursor on mount
@@ -20,6 +21,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       helperText,
       error,
       rightAdornment,
+      suffix,
       appearance = 'default',
       initialVisualFocus = false,
       id,
@@ -147,7 +149,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <div
             ref={containerRef}
             onClick={handleContainerClick}
-            className="relative flex items-center cursor-text"
+            style={{
+              backgroundColor: 'transparent',
+              borderColor: error
+                ? 'var(--color-error)'
+                : isVisuallyFocused
+                ? 'var(--color-accent)'
+                : 'var(--color-input-border)',
+            }}
+            className={[
+              'opastar-transition relative flex items-center min-h-[54px] rounded-[10px] border-[1.5px] cursor-text',
+              rest.disabled ? 'opacity-60 cursor-not-allowed' : '',
+            ].join(' ')}
           >
             <input
               ref={mergeRefs}
@@ -176,18 +189,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 backgroundColor: 'transparent',
                 color: 'var(--color-text)',
                 paddingLeft: '16px',
-                borderColor: error
-                  ? 'var(--color-error)'
-                  : isVisuallyFocused
-                  ? 'var(--color-accent)'
-                  : 'var(--color-input-border)',
               }}
               className={[
-                'opastar-transition w-full min-h-[54px] rounded-[10px] border-[1.5px] pr-4 py-3 text-[16px] leading-[1.4]',
+                'min-w-0 flex-1 bg-transparent py-3 text-[16px] leading-[1.4]',
+                suffix ? 'pr-1' : rightAdornment ? 'pr-12' : 'pr-4',
                 'placeholder:text-transparent',
                 'focus:outline-none',
-                'disabled:opacity-60 disabled:cursor-not-allowed',
-                rightAdornment ? 'pr-12' : '',
+                'disabled:cursor-not-allowed',
                 className,
               ].join(' ')}
               {...rest}
@@ -228,8 +236,17 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               </label>
             )}
 
-            {rightAdornment && (
-              <div className="absolute right-2 flex items-center">{rightAdornment}</div>
+            {suffix && (
+              <span
+                style={{ color: 'var(--color-text-secondary)' }}
+                className="pointer-events-none select-none shrink-0 pr-4 text-[15px] font-medium"
+              >
+                {suffix}
+              </span>
+            )}
+
+            {!suffix && rightAdornment && (
+              <div className="pr-2 flex shrink-0 items-center">{rightAdornment}</div>
             )}
           </div>
 

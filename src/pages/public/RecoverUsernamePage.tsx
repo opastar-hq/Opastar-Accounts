@@ -28,6 +28,7 @@ export function RecoverUsernamePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setServiceNotice('');
     setSubmitted(false);
 
@@ -83,6 +84,10 @@ export function RecoverUsernamePage() {
             type="email"
             name="recoveryEmail"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
             label="Recovery email address"
             value={recoveryEmail}
             onChange={(e) => {
@@ -94,7 +99,7 @@ export function RecoverUsernamePage() {
             error={error}
           />
 
-          <div className="flex items-center justify-between gap-3 pt-4">
+          <div className="flex items-center justify-between gap-3 pt-2">
             <Link
               to="/signin"
               onClick={(e) => {
@@ -104,7 +109,7 @@ export function RecoverUsernamePage() {
                 }
               }}
               style={{ color: 'var(--color-link)' }}
-              className="text-[14px] font-semibold hover:underline py-2"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
             >
               Back to sign in
             </Link>

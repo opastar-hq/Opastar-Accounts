@@ -100,7 +100,6 @@ export function MfaPage() {
       }
     >
       <div className="flex flex-col gap-5">
-        {error && <Alert variant="error">{error}</Alert>}
         {serviceNotice && (
           <Alert variant="info" title="Verification unavailable">
             {serviceNotice}
@@ -113,18 +112,25 @@ export function MfaPage() {
               label={copy.backupLabel}
               placeholder={copy.backupPlaceholder}
               value={backupCode}
+              disabled={submitting}
+              error={error}
               onChange={(e) => {
                 setBackupCode(e.target.value);
                 if (error) setError('');
                 if (serviceNotice) setServiceNotice('');
               }}
               autoComplete="one-time-code"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
               autoFocus
             />
           ) : (
             <OtpInput
               label={copy.otpLabel}
               value={otp}
+              error={error}
               disabled={submitting}
               onChange={(val) => {
                 setOtp(val);
@@ -141,13 +147,14 @@ export function MfaPage() {
           <div className="flex flex-wrap-reverse items-center justify-between gap-3 pt-1">
             <button
               type="button"
+              disabled={submitting}
               onClick={() => {
                 setUseBackup((prev) => !prev);
                 setError('');
                 setServiceNotice('');
               }}
               style={{ color: 'var(--color-link)' }}
-              className="text-[14px] font-semibold hover:underline cursor-pointer"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline cursor-pointer disabled:opacity-50"
             >
               {useBackup ? copy.useAuthenticatorLink : copy.useBackupLink}
             </button>
@@ -160,7 +167,7 @@ export function MfaPage() {
 
         <div
           style={{ borderColor: 'var(--color-border-subtle)' }}
-          className="border-t pt-4 text-[14px]"
+          className="border-t pt-3 text-[14px]"
         >
           <Link
             to="/signin"
@@ -171,7 +178,7 @@ export function MfaPage() {
                 : undefined
             }
             style={{ color: 'var(--color-link)' }}
-            className="font-semibold hover:underline"
+            className="inline-flex min-h-[44px] items-center font-semibold hover:underline"
           >
             Back to sign in
           </Link>

@@ -19,6 +19,15 @@ let pendingBackTimer: number | null = null;
 let pendingBackPath: string | null = null;
 let pendingBackModalId: string | null = null;
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export function Modal({
   open,
   onClose,
@@ -34,15 +43,62 @@ export function Modal({
   const modalHistoryId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
 
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const focusRaf = window.requestAnimationFrame(() => {
+      const panel = dialogRef.current;
+      if (!panel) return;
+      if (!panel.contains(document.activeElement)) {
+        const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+        if (focusables.length > 0) {
+          focusables[0].focus();
+        } else {
+          panel.focus();
+        }
+      }
+    });
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         onCloseRef.current();
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+        if (focusables.length === 0) {
+          e.preventDefault();
+          dialogRef.current.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
@@ -100,8 +156,18 @@ export function Modal({
     }
 
     return () => {
+      window.cancelAnimationFrame(focusRaf);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+
+      const previousFocus = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previousFocus && previousFocus.isConnected) {
+        window.requestAnimationFrame(() => {
+          previousFocus.focus();
+        });
+      }
+
       if (closeOnBack) {
         window.removeEventListener('popstate', handlePopState);
         const currentState =
@@ -157,6 +223,8 @@ export function Modal({
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         style={{
           backgroundColor: 'var(--color-popover-bg)',
           borderColor: 'var(--color-card-border)',
@@ -165,10 +233,10 @@ export function Modal({
           backdropFilter: 'var(--backdrop-card)',
           WebkitBackdropFilter: 'var(--backdrop-card)',
         }}
-        className={`relative z-10 w-full ${maxWidthClass} rounded-[24px] border p-5 sm:p-6 max-h-[90vh] overflow-y-auto`}
+        className={`relative z-10 w-full ${maxWidthClass} rounded-[24px] border p-5 sm:p-6 max-h-[90dvh] overflow-y-auto focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-4 mb-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id={titleId}
               style={{ color: 'var(--color-text)' }}
@@ -191,7 +259,7 @@ export function Modal({
             onClick={onClose}
             aria-label="Close modal"
             style={{ color: 'var(--color-text-secondary)' }}
-            className="opastar-transition inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)] cursor-pointer"
+            className="opastar-transition inline-flex h-11 w-11 -mr-1.5 -mt-1.5 shrink-0 items-center justify-center rounded-full hover:bg-[var(--color-border-subtle)] hover:text-[var(--color-text)] cursor-pointer"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -202,7 +270,7 @@ export function Modal({
         {footer && (
           <div
             style={{ borderColor: 'var(--color-border-subtle)' }}
-            className="mt-6 pt-4 border-t flex flex-wrap items-center justify-end gap-3"
+            className="mt-6 pt-4 border-t flex flex-wrap-reverse items-center justify-end gap-3"
           >
             {footer}
           </div>

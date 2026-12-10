@@ -46,10 +46,16 @@ export function SignInPage() {
 
   const handleContinueEmail = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setServiceNotice('');
     setEmailError('');
 
-    const trimmed = identifier.trim();
+    const rawIdentifier = identifier || emailRef.current?.value || '';
+    if (rawIdentifier !== identifier) {
+      setIdentifier(rawIdentifier);
+    }
+
+    const trimmed = rawIdentifier.trim();
     if (!trimmed) {
       setEmailError('Enter your email or username.');
       return;
@@ -135,10 +141,16 @@ export function SignInPage() {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setServiceNotice('');
     setPasswordError('');
 
-    if (!password) {
+    const currentPassword = password || passwordRef.current?.value || '';
+    if (currentPassword !== password) {
+      setPassword(currentPassword);
+    }
+
+    if (!currentPassword) {
       setPasswordError('Enter your password.');
       return;
     }
@@ -146,7 +158,11 @@ export function SignInPage() {
     setSubmitting(true);
     let redirecting = false;
     try {
-      const result = await backend.auth.signInWithPassword(identifier, password, rememberDevice);
+      const result = await backend.auth.signInWithPassword(
+        identifier,
+        currentPassword,
+        rememberDevice
+      );
       const rawFrom = extractRawReturnPath(location);
       if (result.requiresMfa) {
         navigate('/mfa', { state: rawFrom ? { from: rawFrom } : undefined });
@@ -249,8 +265,12 @@ export function SignInPage() {
               appearance="outlined"
               initialVisualFocus
               type="text"
-              name="email"
+              name="username"
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               label={copy.emailLabel}
               value={identifier}
               onChange={(e) => {
@@ -268,13 +288,13 @@ export function SignInPage() {
                   ...(identifier.trim() ? { identifier: identifier.trim() } : {}),
                 }}
                 style={{ color: 'var(--color-link)' }}
-                className="inline-block text-[14px] font-semibold hover:underline"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
               >
                 {copy.recoverEmailOrUsername}
               </Link>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-4">
+            <div className="flex items-center justify-between gap-3 pt-2">
               <Link
                 to="/register"
                 state={
@@ -283,7 +303,7 @@ export function SignInPage() {
                     : undefined
                 }
                 style={{ color: 'var(--color-link)' }}
-                className="text-[14px] font-semibold hover:underline py-2"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
               >
                 {copy.createAccountLink}
               </Link>
@@ -311,6 +331,7 @@ export function SignInPage() {
               initialVisualFocus
               name="password"
               autoComplete="current-password"
+              enterKeyHint="go"
               label={copy.passwordLabel}
               value={password}
               onChange={(e) => {
@@ -321,13 +342,13 @@ export function SignInPage() {
               error={passwordError}
             />
 
-            <div className="flex items-center justify-between gap-2 text-[14px]">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
+              <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberDevice}
                   onChange={(e) => setRememberDevice(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--color-accent)] cursor-pointer"
+                  className="h-4.5 w-4.5 rounded accent-[var(--color-accent)] cursor-pointer"
                 />
                 <span style={{ color: 'var(--color-text-secondary)' }}>
                   {copy.rememberDevice}
@@ -341,13 +362,13 @@ export function SignInPage() {
                   ...(identifier.trim() ? { identifier: identifier.trim() } : {}),
                 }}
                 style={{ color: 'var(--color-link)' }}
-                className="font-semibold hover:underline whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center font-semibold hover:underline whitespace-nowrap shrink-0"
               >
                 {copy.forgotPassword}
               </Link>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-4">
+            <div className="flex items-center justify-between gap-3 pt-2">
               <Link
                 to="/register"
                 state={
@@ -356,7 +377,7 @@ export function SignInPage() {
                     : undefined
                 }
                 style={{ color: 'var(--color-link)' }}
-                className="text-[14px] font-semibold hover:underline py-2"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline"
               >
                 {copy.createAccountLink}
               </Link>

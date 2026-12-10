@@ -11,6 +11,10 @@ interface OtpInputProps {
   disabled?: boolean;
 }
 
+function serializeDigits(arr: string[]): string {
+  return arr.map((d) => (/^\d$/.test(d) ? d : ' ')).join('').trimEnd();
+}
+
 export function OtpInput({
   value,
   onChange,
@@ -25,7 +29,10 @@ export function OtpInput({
   const generatedId = useId();
   const errorId = `${generatedId}-error`;
 
-  const digits = Array.from({ length }, (_, idx) => value[idx] ?? '');
+  const digits = Array.from({ length }, (_, idx) => {
+    const ch = value[idx] ?? '';
+    return /^\d$/.test(ch) ? ch : '';
+  });
 
   const focusBox = (index: number) => {
     const target = inputRefs.current[Math.max(0, Math.min(length - 1, index))];
@@ -36,19 +43,21 @@ export function OtpInput({
   const handleChange = (index: number, raw: string) => {
     const cleaned = raw.replace(/\D/g, '');
     if (!cleaned) {
-      const next = digits.map((d, i) => (i === index ? '' : d)).join('');
-      onChange(next);
+      const nextArr = [...digits];
+      nextArr[index] = '';
+      onChange(serializeDigits(nextArr));
       return;
     }
 
     if (cleaned.length > 1) {
       const nextArr = [...digits];
-      for (let i = 0; i < cleaned.length && index + i < length; i++) {
-        nextArr[index + i] = cleaned[i];
+      const startIndex = cleaned.length >= length ? 0 : index;
+      for (let i = 0; i < cleaned.length && startIndex + i < length; i++) {
+        nextArr[startIndex + i] = cleaned[i];
       }
-      const nextCode = nextArr.join('');
+      const nextCode = serializeDigits(nextArr);
       onChange(nextCode);
-      focusBox(Math.min(length - 1, index + cleaned.length));
+      focusBox(Math.min(length - 1, startIndex + cleaned.length));
       if (nextCode.length === length && /^\d+$/.test(nextCode)) {
         onComplete?.(nextCode);
       }
@@ -57,7 +66,7 @@ export function OtpInput({
 
     const nextArr = [...digits];
     nextArr[index] = cleaned;
-    const nextCode = nextArr.join('');
+    const nextCode = serializeDigits(nextArr);
     onChange(nextCode);
     if (index < length - 1) {
       focusBox(index + 1);
@@ -73,7 +82,7 @@ export function OtpInput({
         e.preventDefault();
         const nextArr = [...digits];
         nextArr[index - 1] = '';
-        onChange(nextArr.join(''));
+        onChange(serializeDigits(nextArr));
         focusBox(index - 1);
       }
     } else if (e.key === 'ArrowLeft' && index > 0) {
@@ -122,22 +131,25 @@ export function OtpInput({
             id={`${generatedId}-${index}`}
             type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
             autoComplete={index === 0 ? 'one-time-code' : 'off'}
+            enterKeyHint={index === length - 1 ? 'done' : 'next'}
             maxLength={length}
             value={digit}
             autoFocus={autoFocus && index === 0}
             disabled={disabled}
             aria-label={`Digit ${index + 1} of ${length}`}
             aria-invalid={error ? true : undefined}
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={handlePaste}
             style={{
               backgroundColor: 'var(--color-surface-2)',
               color: 'var(--color-text)',
-              borderColor: error ? 'var(--color-error)' : 'var(--color-border)',
+              borderColor: error ? 'var(--color-error)' : 'var(--color-input-border)',
             }}
-            className="opastar-transition tabular-nums h-12 sm:h-13 w-full rounded-[12px] border text-center text-[20px] font-semibold focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)] disabled:opacity-60"
+            className="opastar-transition tabular-nums h-12 sm:h-13 w-full rounded-[12px] border-[1.5px] text-center text-[20px] font-semibold focus:outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent-tint)] disabled:opacity-60"
           />
         ))}
       </div>
