@@ -488,8 +488,8 @@ export function createApiV1Router(deps: {
 
   router.get('/auth/session', async (req, res) => {
     try {
-      const snapshot = await authService.getSessionSnapshot(req);
-      sendSuccess(res, 200, { snapshot });
+      const { snapshot, user } = await authService.getSessionSnapshotWithProfile(req);
+      sendSuccess(res, 200, { snapshot, ...(user ? { user } : {}) });
     } catch (error) {
       handleRouteError(res, error, 'auth-session');
     }

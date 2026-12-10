@@ -1565,10 +1565,60 @@ test('OIDC RP-Initiated Logout (/oauth/logout) validates redirects & id_token_hi
     assert.equal(reAuthRes.status, 302);
     assert.ok(reAuthRes.headers.get('location')!.startsWith('/signin?from='));
 
-    // 6. Bare POST /oauth/logout without redirect_uri clears session & lands on /signed-out (even with expired id_token_hint)
+    // 6. Hint-only /oauth/logout without session cookie still revokes opastar-web refresh tokens AND auto-redirects opastar-web
+    const pkce3 = createPkcePair();
+    // Temporarily issue a fresh session cookie + opastar-web tokens for hint-only logout test
+    const activeAuth = h.mockDb.stores.sessions.find((s) => s.id === h.sessionId)!;
+    activeAuth.revokedAt = null;
+    const auth3Res = await fetch(
+      `${h.baseUrl}/oauth/authorize?client_id=opastar-web&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('openid profile email offline_access')}&state=st_logout3&code_challenge=${pkce3.challenge}&code_challenge_method=S256`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(auth3Res.status, 302);
+    const code3 = new URL(auth3Res.headers.get('location')!).searchParams.get('code')!;
+    const tok3Res = await fetch(`${h.baseUrl}/oauth/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`opastar-web:${h.opastarWebSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: code3,
+        redirect_uri: redirectUri,
+        code_verifier: pkce3.verifier,
+      }),
+    });
+    assert.equal(tok3Res.status, 200);
+    const tok3 = (await tok3Res.json()) as { id_token: string; refresh_token: string };
+
+    // Call /oauth/logout WITHOUT session cookie, only id_token_hint & client_id=opastar-web (no post_logout_redirect_uri)
+    const hintOnlyLogout = await fetch(
+      `${h.baseUrl}/oauth/logout?id_token_hint=${encodeURIComponent(tok3.id_token)}&client_id=opastar-web`,
+      { redirect: 'manual' }
+    );
+    assert.equal(hintOnlyLogout.status, 302);
+    const hintOnlyLoc = new URL(hintOnlyLogout.headers.get('location')!);
+    assert.equal(hintOnlyLoc.origin, 'https://opastar.com');
+
+    // Refresh token from tok3 must now fail with invalid_grant!
+    const rtAfterHintOnly = await fetch(`${h.baseUrl}/oauth/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`opastar-web:${h.opastarWebSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: tok3.refresh_token,
+      }),
+    });
+    assert.equal(rtAfterHintOnly.status, 400);
+    assert.equal(((await rtAfterHintOnly.json()) as any).error, 'invalid_grant');
+
+    // 7. Bare POST /oauth/logout without redirect_uri or client clears session & lands on /signed-out
     const parts = tokens.id_token.split('.');
     const dbKey = h.mockDb.stores.signingKeys[0];
-    // Re-activate unverified user's session briefly for bare POST logout test
     const unverifiedLogout = await fetch(`${h.baseUrl}/oauth/logout`, {
       method: 'POST',
       headers: {

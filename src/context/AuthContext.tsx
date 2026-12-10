@@ -211,20 +211,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const sessionStatus = await backend.sessions.validateCurrentSession(snapshot.uid);
-        if (signingOutRef.current) return;
+        const preloadedUser = backend.auth.getSession().user;
+        let profile: UserProfile;
 
-        if (sessionStatus !== 'valid') {
-          await backend.auth.clearLocalSession();
-          if (!cancelled) {
-            userRef.current = null;
-            setSessionInvalidated(true);
-            setUser(null);
+        if (
+          backend.auth.providerKind === 'self-hosted' &&
+          preloadedUser &&
+          preloadedUser.id === snapshot.uid
+        ) {
+          profile = preloadedUser;
+        } else {
+          const [sessionStatus, fetchedProfile] = await Promise.all([
+            backend.sessions.validateCurrentSession(snapshot.uid),
+            backend.users.fetchAuthenticatedProfile(),
+          ]);
+          if (signingOutRef.current) return;
+
+          if (sessionStatus !== 'valid') {
+            await backend.auth.clearLocalSession();
+            if (!cancelled) {
+              userRef.current = null;
+              setSessionInvalidated(true);
+              setUser(null);
+            }
+            return;
           }
-          return;
+
+          profile = fetchedProfile;
         }
 
-        const profile = await backend.users.fetchAuthenticatedProfile();
         if (cancelled || signingOutRef.current) return;
 
         userRef.current = profile;

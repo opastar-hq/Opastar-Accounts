@@ -375,24 +375,24 @@ export function ProfilePage() {
                 }
               />
 
-              {/* Opastar Identity (Username / @opastar.com) */}
+              {/* Opastar Email & Username */}
               {(user?.username || user?.opastarEmail) && (
                 <ListRow
                   icon={<AtSign className="h-4.5 w-4.5" />}
-                  title="Opastar identity"
-                  meta={<Badge variant="neutral">Account ID</Badge>}
-                  subtitle={
-                    user.opastarEmail && user.username
-                      ? `${user.opastarEmail} (@${user.username})`
-                      : user.opastarEmail || `@${user.username}`
-                  }
+                  title="Opastar email"
+                  meta={user.username ? <Badge variant="neutral">@{user.username}</Badge> : <Badge variant="neutral">Account ID</Badge>}
+                  subtitle={user.opastarEmail || `@${user.username}`}
                 />
               )}
 
               {/* Primary / Recovery Email */}
               <ListRow
                 icon={<Mail className="h-4.5 w-4.5" />}
-                title={copy.emailLabel}
+                title={
+                  user?.opastarEmail && user.email !== user.opastarEmail
+                    ? 'Primary & recovery email'
+                    : copy.emailLabel
+                }
                 meta={
                   user?.emailVerified ? (
                     <Badge variant="success">{copy.emailVerified}</Badge>

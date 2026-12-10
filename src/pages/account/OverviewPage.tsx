@@ -113,25 +113,35 @@ export function OverviewPage() {
               {copy.greetingPrefix} {user?.name?.split(' ')[0] || 'there'}
             </h1>
             {(user?.opastarEmail || user?.username || user?.email) && (
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[13px] sm:text-[14px]">
-                {user?.opastarEmail ? (
-                  <span style={{ color: 'var(--color-text)' }} className="font-semibold break-all">
-                    {user.opastarEmail}
-                  </span>
-                ) : user?.username ? (
-                  <span style={{ color: 'var(--color-text)' }} className="font-semibold break-all">
-                    @{user.username}
-                  </span>
-                ) : null}
-                {user?.email && user.email !== user.opastarEmail && (
-                  <span style={{ color: 'var(--color-text-secondary)' }} className="break-all">
-                    {user.email}
-                  </span>
+              <div className="flex flex-col gap-0.5 mt-1 text-[13px] sm:text-[14px]">
+                {(user?.opastarEmail || user?.username) && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    {user?.opastarEmail && (
+                      <span style={{ color: 'var(--color-text)' }} className="font-semibold break-words">
+                        {user.opastarEmail}
+                      </span>
+                    )}
+                    {user?.username && (
+                      <span style={{ color: 'var(--color-text-secondary)' }}>
+                        @{user.username}
+                      </span>
+                    )}
+                    {user?.emailVerified && (!user?.email || user.email === user.opastarEmail) && (
+                      <Badge variant="success">Verified</Badge>
+                    )}
+                  </div>
                 )}
-                {user?.emailVerified && <Badge variant="success">Verified</Badge>}
+                {user?.email && user.email !== user.opastarEmail && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span style={{ color: 'var(--color-text-secondary)' }} className="break-words">
+                      Primary email: {user.email}
+                    </span>
+                    {user?.emailVerified && <Badge variant="success">Verified</Badge>}
+                  </div>
+                )}
               </div>
             )}
-            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] sm:text-[15px] mt-1">
+            <p style={{ color: 'var(--color-text-secondary)' }} className="text-[14px] sm:text-[15px] mt-1.5">
               {copy.subtitle}
             </p>
           </div>
@@ -248,7 +258,10 @@ export function OverviewPage() {
               {
                 to: '/account/profile',
                 title: 'Personal info',
-                desc: user?.email || 'Name and primary email',
+                desc:
+                  user?.opastarEmail && user?.email && user.email !== user.opastarEmail
+                    ? `${user.opastarEmail} · ${user.email}`
+                    : user?.opastarEmail || user?.email || 'Name and primary email',
                 isLoadingDesc: false,
                 Icon: User,
               },

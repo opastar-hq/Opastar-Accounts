@@ -157,10 +157,18 @@ export function Header({ variant = 'auth' }: HeaderProps) {
                 <p className="text-[14px] font-semibold truncate">{user.name}</p>
                 <p
                   style={{ color: 'var(--color-text-secondary)' }}
-                  className="text-[12px] truncate"
+                  className="text-[12px] font-medium truncate"
                 >
-                  {user.email}
+                  {user.opastarEmail || user.email}
                 </p>
+                {user.email && user.opastarEmail && user.email !== user.opastarEmail && (
+                  <p
+                    style={{ color: 'var(--color-text-secondary)' }}
+                    className="text-[11px] opacity-85 truncate"
+                  >
+                    {user.email}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -216,7 +224,15 @@ export function Header({ variant = 'auth' }: HeaderProps) {
         open={signOutConfirmOpen}
         onClose={() => !signingOut && setSignOutConfirmOpen(false)}
         title="Sign out of Opastar?"
-        description={user ? `Active account: ${user.email}` : undefined}
+        description={
+          user
+            ? `Active account: ${
+                user.opastarEmail && user.email && user.email !== user.opastarEmail
+                  ? `${user.opastarEmail} (${user.email})`
+                  : user.opastarEmail ?? user.email
+              }`
+            : undefined
+        }
         footer={
           <>
             <Button

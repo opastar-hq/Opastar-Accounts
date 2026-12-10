@@ -39,6 +39,7 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
   const authListeners = new Set<(snapshot: AuthSessionSnapshot | null) => void | Promise<void>>();
   let cachedUser: UserProfile | null = null;
   let cachedPendingEmail = '';
+  let sessionProfileFreshAt = 0;
 
   const notifyListeners = async (snapshot: AuthSessionSnapshot | null): Promise<void> => {
     for (const listener of authListeners) {
@@ -73,6 +74,7 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
       }
       if (res.data.user) {
         cachedUser = res.data.user;
+        sessionProfileFreshAt = Date.now();
       }
       return res.data;
     },
@@ -83,6 +85,7 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         requiresAuth: false,
       });
       cachedUser = res.data.user;
+      sessionProfileFreshAt = Date.now();
       return res.data;
     },
     verifyMfaChallenge: async (code, useBackupCode) => {
@@ -93,6 +96,7 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         requiresAuth: false,
       });
       cachedUser = res.data.user;
+      sessionProfileFreshAt = Date.now();
       return res.data;
     },
     recoverUsername: async (recoveryEmail) => {
@@ -134,15 +138,20 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
       } finally {
         cachedUser = null;
         cachedPendingEmail = '';
+        sessionProfileFreshAt = 0;
         await notifyListeners(null);
       }
     },
     clearLocalSession: async () => {
       cachedUser = null;
       cachedPendingEmail = '';
+      sessionProfileFreshAt = 0;
     },
     checkSessionSnapshot: async () => {
-      const res = await apiClient.request<{ snapshot: AuthSessionSnapshot | null }>({
+      const res = await apiClient.request<{
+        snapshot: AuthSessionSnapshot | null;
+        user?: UserProfile;
+      }>({
         method: 'GET',
         path: '/api/v1/auth/session',
         requiresAuth: false,
@@ -150,6 +159,10 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
       const snapshot = res.data?.snapshot ?? null;
       if (!snapshot) {
         cachedUser = null;
+        sessionProfileFreshAt = 0;
+      } else if (res.data?.user) {
+        cachedUser = res.data.user;
+        sessionProfileFreshAt = Date.now();
       }
       return snapshot;
     },
@@ -292,14 +305,19 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         path: '/api/v1/users/me',
       });
       cachedUser = res.data;
+      sessionProfileFreshAt = Date.now();
       return res.data;
     },
     fetchAuthenticatedProfile: async () => {
+      if (cachedUser && Date.now() - sessionProfileFreshAt < 5_000) {
+        return cachedUser;
+      }
       const res = await apiClient.request<UserProfile>({
         method: 'GET',
         path: '/api/v1/users/me',
       });
       cachedUser = res.data;
+      sessionProfileFreshAt = Date.now();
       return res.data;
     },
     syncVerifiedEmail: async () => undefined,
@@ -310,6 +328,7 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         body: { displayName: name },
       });
       cachedUser = res.data;
+      sessionProfileFreshAt = Date.now();
       return res.data;
     },
     updateAvatar: async (avatarUrl) => {
@@ -319,6 +338,7 @@ export function createSelfHostedBackendAdapter(baseUrl?: string): IdentityPlatfo
         body: { avatarUrl },
       });
       cachedUser = res.data;
+      sessionProfileFreshAt = Date.now();
       return res.data;
     },
   };

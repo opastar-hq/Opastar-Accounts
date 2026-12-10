@@ -40,6 +40,10 @@ export function OtpInput({
     target?.select();
   };
 
+  const blurAll = () => {
+    inputRefs.current.forEach((el) => el?.blur());
+  };
+
   const handleChange = (index: number, raw: string) => {
     const cleaned = raw.replace(/\D/g, '');
     if (!cleaned) {
@@ -57,9 +61,11 @@ export function OtpInput({
       }
       const nextCode = serializeDigits(nextArr);
       onChange(nextCode);
-      focusBox(Math.min(length - 1, startIndex + cleaned.length));
       if (nextCode.length === length && /^\d+$/.test(nextCode)) {
+        blurAll();
         onComplete?.(nextCode);
+      } else {
+        focusBox(Math.min(length - 1, startIndex + cleaned.length));
       }
       return;
     }
@@ -68,11 +74,13 @@ export function OtpInput({
     nextArr[index] = cleaned;
     const nextCode = serializeDigits(nextArr);
     onChange(nextCode);
+    if (nextCode.length === length && /^\d+$/.test(nextCode)) {
+      blurAll();
+      onComplete?.(nextCode);
+      return;
+    }
     if (index < length - 1) {
       focusBox(index + 1);
-    }
-    if (nextCode.length === length && /^\d+$/.test(nextCode)) {
-      onComplete?.(nextCode);
     }
   };
 
@@ -99,9 +107,11 @@ export function OtpInput({
     const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
     if (!pasted) return;
     onChange(pasted);
-    focusBox(Math.min(length - 1, pasted.length));
     if (pasted.length === length && /^\d+$/.test(pasted)) {
+      blurAll();
       onComplete?.(pasted);
+    } else {
+      focusBox(Math.min(length - 1, pasted.length));
     }
   };
 
@@ -129,6 +139,7 @@ export function OtpInput({
               inputRefs.current[index] = el;
             }}
             id={`${generatedId}-${index}`}
+            name={index === 0 ? 'one-time-code' : undefined}
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"

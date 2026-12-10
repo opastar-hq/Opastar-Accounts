@@ -1114,9 +1114,12 @@ export class AuthService {
     return rawSessionToken;
   }
 
-  async getSessionSnapshot(req: Request): Promise<AuthSessionSnapshot | null> {
+  async getSessionSnapshotWithProfile(req: Request): Promise<{
+    snapshot: AuthSessionSnapshot | null;
+    user: UserProfile | null;
+  }> {
     if (!this.databaseService.isConfigured()) {
-      return null;
+      return { snapshot: null, user: null };
     }
 
     const cookies = (req.cookies ?? {}) as Record<string, unknown>;
@@ -1125,7 +1128,7 @@ export class AuthService {
         ? String(cookies[this.config.sessionCookieName]).trim()
         : '';
 
-    if (!rawToken) return null;
+    if (!rawToken) return { snapshot: null, user: null };
 
     const prisma = this.databaseService.getClient();
     const tokenHash = hashSessionToken(this.config.sessionSecret, rawToken);
@@ -1138,18 +1141,8 @@ export class AuthService {
         expiresAt: true,
         user: {
           select: {
-            id: true,
-            opastarEmail: true,
-            displayName: true,
+            ...SAFE_USER_PROFILE_SELECT,
             status: true,
-            emails: {
-              where: { isPrimary: true },
-              take: 1,
-              select: {
-                email: true,
-                verifiedAt: true,
-              },
-            },
           },
         },
       },
@@ -1161,16 +1154,39 @@ export class AuthService {
       session.expiresAt <= now ||
       session.user.status !== 'active'
     ) {
-      return null;
+      return { snapshot: null, user: null };
     }
 
     const primaryEmail = session.user.emails[0];
-    return {
+    const snapshot: AuthSessionSnapshot = {
       uid: session.user.id,
       email: primaryEmail?.email ?? session.user.opastarEmail,
       emailVerified: Boolean(primaryEmail?.verifiedAt),
       displayName: session.user.displayName,
     };
+
+    const profile = mapSafeUserRowToProfile({
+      id: session.user.id,
+      opastarEmail: session.user.opastarEmail,
+      displayName: session.user.displayName,
+      avatarUrl: session.user.avatarUrl ?? null,
+      phone: session.user.phone ?? null,
+      phoneVerifiedAt: session.user.phoneVerifiedAt ?? null,
+      createdAt:
+        session.user.createdAt instanceof Date ? session.user.createdAt : new Date(),
+      usernameRecord: session.user.usernameRecord ?? null,
+      emails: session.user.emails,
+    });
+
+    return {
+      snapshot,
+      user: snapshot.emailVerified ? profile : null,
+    };
+  }
+
+  async getSessionSnapshot(req: Request): Promise<AuthSessionSnapshot | null> {
+    const { snapshot } = await this.getSessionSnapshotWithProfile(req);
+    return snapshot;
   }
 
   async getCurrentSessionStatus(

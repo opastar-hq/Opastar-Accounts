@@ -2063,9 +2063,27 @@ export class OidcService {
     }
 
     const effectiveClientId = verifiedHint?.clientId || clientIdParam;
-    const client = effectiveClientId
+    let client = effectiveClientId
       ? await this.getActiveAuthorizeClient(effectiveClientId)
       : null;
+
+    if (!client && postLogoutRedirectUri) {
+      for (const firstPartyClientId of ['opastar-web', 'kespend']) {
+        const candidate = await this.getActiveAuthorizeClient(firstPartyClientId);
+        if (
+          candidate &&
+          candidate.isFirstParty &&
+          isValidRegisteredPostLogoutRedirectUri(
+            postLogoutRedirectUri,
+            candidate.postLogoutRedirectUris,
+            !this.config.isProduction
+          )
+        ) {
+          client = candidate;
+          break;
+        }
+      }
+    }
 
     if (postLogoutRedirectUri) {
       if (!client) {
@@ -2102,13 +2120,13 @@ export class OidcService {
     let clearCookies = false;
     let revokedSession = false;
 
+    const prisma = this.databaseService.getClient();
+    const now = new Date();
+    const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
+
     if (session) {
       const hintMatchesUser = !verifiedHint || verifiedHint.sub === session.userId;
       if (hintMatchesUser) {
-        const prisma = this.databaseService.getClient();
-        const now = new Date();
-        const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
-
         await prisma.$transaction([
           prisma.session.update({
             where: { id: session.sessionId },
@@ -2117,8 +2135,18 @@ export class OidcService {
           prisma.oAuthRefreshToken.updateMany({
             where: {
               userId: session.userId,
-              ...(client ? { clientId: client.id } : {}),
               sessionId: session.sessionId,
+              revokedAt: null,
+            },
+            data: {
+              revokedAt: now,
+              revokedReason: 'oidc_end_session',
+            },
+          }),
+          prisma.oAuthRefreshToken.updateMany({
+            where: {
+              userId: session.userId,
+              ...(client ? { clientId: client.id } : {}),
               revokedAt: null,
             },
             data: {
@@ -2138,7 +2166,7 @@ export class OidcService {
               deviceSummary: deviceCtx.deviceName,
               metadata: {
                 via: 'oidc_end_session',
-                requestedClientId: effectiveClientId || null,
+                requestedClientId: effectiveClientId || client?.clientId || null,
               },
             },
           }),
@@ -2147,12 +2175,53 @@ export class OidcService {
         clearCookies = true;
         revokedSession = true;
       }
-    } else if (!verifiedHint) {
+    } else if (verifiedHint) {
+      await prisma.$transaction([
+        prisma.oAuthRefreshToken.updateMany({
+          where: {
+            userId: verifiedHint.sub,
+            ...(client ? { clientId: client.id } : {}),
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: now,
+            revokedReason: 'oidc_end_session',
+          },
+        }),
+        prisma.securityAuditLog.create({
+          data: {
+            userId: verifiedHint.sub,
+            actorType: 'user',
+            eventType: 'Signed out',
+            outcome: 'Success',
+            clientId: client?.id ?? null,
+            ipAddress: deviceCtx.ipAddress,
+            userAgent: deviceCtx.userAgent,
+            deviceSummary: deviceCtx.deviceName,
+            metadata: {
+              via: 'oidc_end_session_hint',
+              requestedClientId: effectiveClientId || client?.clientId || null,
+            },
+          },
+        }),
+      ]);
+      clearCookies = true;
+    } else {
       clearCookies = true;
     }
 
-    const redirectUrl = postLogoutRedirectUri
-      ? buildOAuthRedirectUrl(postLogoutRedirectUri, state ? { state } : {})
+    const fallbackFirstPartyPostLogoutUri =
+      !postLogoutRedirectUri &&
+      client &&
+      client.isFirstParty &&
+      client.clientId !== 'accounts-portal' &&
+      client.postLogoutRedirectUris.length > 0
+        ? client.postLogoutRedirectUris[0]
+        : '';
+
+    const finalTargetUri = postLogoutRedirectUri || fallbackFirstPartyPostLogoutUri;
+    const redirectUrl = finalTargetUri
+      ? buildOAuthRedirectUrl(finalTargetUri, state ? { state } : {})
       : '/signed-out';
 
     return {

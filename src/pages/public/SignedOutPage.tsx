@@ -1,13 +1,71 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { PublicAuthLayout } from '../../layouts/PublicAuthLayout';
 import { Button } from '../../design/components/Button';
+import { Spinner } from '../../design/components/Spinner';
 import { contentEn } from '../../content/content.en';
+
+function resolveValidPostLogoutRedirect(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const rawUri = params.get('post_logout_redirect_uri')?.trim();
+  if (!rawUri) return null;
+
+  try {
+    const parsed = new URL(rawUri);
+    const isDevLocal =
+      import.meta.env.DEV &&
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    const isOpastarOrigin =
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'opastar.com' ||
+        parsed.hostname === 'www.opastar.com' ||
+        parsed.hostname.endsWith('.opastar.com')) &&
+      parsed.hostname !== 'accounts.opastar.com';
+
+    if (!isOpastarOrigin && !isDevLocal) {
+      return null;
+    }
+
+    const state = params.get('state')?.trim();
+    if (state && !parsed.searchParams.has('state')) {
+      parsed.searchParams.set('state', state);
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 export function SignedOutPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const copy = contentEn.auth.signedOut;
+
+  const autoRedirectUri = useMemo(
+    () => resolveValidPostLogoutRedirect(location.search),
+    [location.search]
+  );
+
+  useEffect(() => {
+    if (!autoRedirectUri) return;
+    window.location.replace(autoRedirectUri);
+  }, [autoRedirectUri]);
+
+  if (autoRedirectUri) {
+    return (
+      <div
+        style={{ backgroundColor: 'var(--color-background)', color: 'var(--color-text-secondary)' }}
+        className="min-h-screen flex flex-col items-center justify-center gap-3 text-[15px]"
+        role="status"
+        aria-live="polite"
+      >
+        <Spinner size="md" />
+        <span>Returning to Opastar...</span>
+      </div>
+    );
+  }
 
   return (
     <PublicAuthLayout
