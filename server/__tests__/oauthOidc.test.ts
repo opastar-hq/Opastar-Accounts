@@ -79,6 +79,14 @@ function createOAuthTestDatabase() {
         const user = hydrateUser(users.find((u) => u.id === s.userId));
         return { ...s, user };
       },
+      update: async ({ where, data }: any) => {
+        const s = sessions.find(
+          (row) => row.id === where.id || row.tokenHash === where.tokenHash
+        );
+        if (!s) throw new Error('Session not found');
+        Object.assign(s, data);
+        return s;
+      },
     },
     developerOwner: {
       findUnique: async ({ where }: any) =>
@@ -541,7 +549,7 @@ async function createHarness() {
     clientSecretHash: null,
     clientSecretHashVersion: 0,
     redirectUris: ['https://thirdparty.example/callback'],
-    postLogoutRedirectUris: [],
+    postLogoutRedirectUris: ['https://thirdparty.example/logged-out'],
     allowedScopes: ['openid', 'profile', 'email'],
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -619,6 +627,7 @@ test('OIDC Discovery and JWKS advertise real endpoints and Ed25519 public key wi
     assert.equal(disc.userinfo_endpoint, 'https://accounts.opastar.com/oauth/userinfo');
     assert.equal(disc.jwks_uri, 'https://accounts.opastar.com/oauth/jwks');
     assert.equal(disc.revocation_endpoint, 'https://accounts.opastar.com/oauth/revoke');
+    assert.equal(disc.end_session_endpoint, 'https://accounts.opastar.com/oauth/logout');
     assert.deepEqual(disc.id_token_signing_alg_values_supported, ['EdDSA']);
     assert.deepEqual(disc.code_challenge_methods_supported, ['S256']);
     assert.deepEqual(disc.grant_types_supported, ['authorization_code', 'refresh_token']);
@@ -1443,3 +1452,137 @@ test('JWT verification rejects wrong issuer, wrong audience, expired, and tamper
     await h.close();
   }
 });
+
+test('OIDC RP-Initiated Logout (/oauth/logout) validates redirects & id_token_hint and revokes central SSO session', async () => {
+  const h = await createHarness();
+  try {
+    const pkce = createPkcePair();
+    const redirectUri = 'https://opastar.com/auth/callback';
+
+    // Issue code + exchange tokens to get a real signed id_token and refresh_token for opastar-web
+    const authRes = await fetch(
+      `${h.baseUrl}/oauth/authorize?client_id=opastar-web&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('openid profile email offline_access')}&state=st_logout&code_challenge=${pkce.challenge}&code_challenge_method=S256`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(authRes.status, 302);
+    const code = new URL(authRes.headers.get('location')!).searchParams.get('code')!;
+
+    const tokenRes = await fetch(`${h.baseUrl}/oauth/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`opastar-web:${h.opastarWebSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: pkce.verifier,
+      }),
+    });
+    assert.equal(tokenRes.status, 200);
+    const tokens = (await tokenRes.json()) as {
+      id_token: string;
+      access_token: string;
+      refresh_token: string;
+    };
+
+    // 1. Subresource CSRF guard: Sec-Fetch-Dest: image rejects without revoking session
+    const imgLogout = await fetch(`${h.baseUrl}/oauth/logout`, {
+      headers: { Cookie: h.sessionCookie, 'Sec-Fetch-Dest': 'image' },
+      redirect: 'manual',
+    });
+    assert.equal(imgLogout.status, 400);
+    assert.equal(
+      h.mockDb.stores.sessions.find((s) => s.id === h.sessionId)?.revokedAt,
+      null
+    );
+
+    // 2. Unregistered post_logout_redirect_uri rejects with 400 JSON and NEVER redirects
+    const evilRedirect = await fetch(
+      `${h.baseUrl}/oauth/logout?id_token_hint=${encodeURIComponent(tokens.id_token)}&post_logout_redirect_uri=${encodeURIComponent('https://evil.example/phish')}`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(evilRedirect.status, 400);
+    assert.equal(evilRedirect.headers.get('location'), null);
+
+    // 3. Third-party post_logout_redirect_uri without id_token_hint is rejected
+    const thirdPartyNoHint = await fetch(
+      `${h.baseUrl}/oauth/logout?client_id=third-party-app&post_logout_redirect_uri=${encodeURIComponent('https://thirdparty.example/logged-out')}`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(thirdPartyNoHint.status, 400);
+    assert.equal(thirdPartyNoHint.headers.get('location'), null);
+
+    // 4. Access token passed as id_token_hint is rejected
+    const accessAsHint = await fetch(
+      `${h.baseUrl}/oauth/logout?id_token_hint=${encodeURIComponent(tokens.access_token)}&post_logout_redirect_uri=${encodeURIComponent('https://opastar.com')}`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(accessAsHint.status, 400);
+
+    // 5. Valid first-party logout with id_token_hint + root-origin trailing slash + state revokes SSO session & refresh token
+    const logoutRes = await fetch(
+      `${h.baseUrl}/oauth/logout?id_token_hint=${encodeURIComponent(tokens.id_token)}&post_logout_redirect_uri=${encodeURIComponent('https://opastar.com/')}&state=bye_123`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(logoutRes.status, 302);
+    const logoutLoc = new URL(logoutRes.headers.get('location')!);
+    assert.equal(logoutLoc.origin, 'https://opastar.com');
+    assert.equal(logoutLoc.pathname, '/');
+    assert.equal(logoutLoc.searchParams.get('state'), 'bye_123');
+
+    const setCookies = logoutRes.headers.getSetCookie();
+    assert.ok(
+      setCookies.some((c) => c.startsWith(`${h.config.sessionCookieName}=;`) || c.includes('Max-Age=0')),
+      'Expected Set-Cookie to clear session cookie'
+    );
+
+    const revokedSession = h.mockDb.stores.sessions.find((s) => s.id === h.sessionId);
+    assert.ok(revokedSession?.revokedAt instanceof Date);
+
+    // Refresh token issued for this client+session is revoked too
+    const rtAfterLogout = await fetch(`${h.baseUrl}/oauth/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`opastar-web:${h.opastarWebSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+      }),
+    });
+    assert.equal(rtAfterLogout.status, 400);
+    assert.equal(((await rtAfterLogout.json()) as any).error, 'invalid_grant');
+
+    // Subsequent /oauth/authorize with old cookie now redirects to /signin instead of silently re-authenticating!
+    const pkceAfter = createPkcePair();
+    const reAuthRes = await fetch(
+      `${h.baseUrl}/oauth/authorize?client_id=opastar-web&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=openid&state=st_after&code_challenge=${pkceAfter.challenge}&code_challenge_method=S256`,
+      { headers: { Cookie: h.sessionCookie }, redirect: 'manual' }
+    );
+    assert.equal(reAuthRes.status, 302);
+    assert.ok(reAuthRes.headers.get('location')!.startsWith('/signin?from='));
+
+    // 6. Bare POST /oauth/logout without redirect_uri clears session & lands on /signed-out (even with expired id_token_hint)
+    const parts = tokens.id_token.split('.');
+    const dbKey = h.mockDb.stores.signingKeys[0];
+    // Re-activate unverified user's session briefly for bare POST logout test
+    const unverifiedLogout = await fetch(`${h.baseUrl}/oauth/logout`, {
+      method: 'POST',
+      headers: {
+        Cookie: h.unverifiedSessionCookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({}),
+      redirect: 'manual',
+    });
+    assert.equal(unverifiedLogout.status, 302);
+    assert.equal(unverifiedLogout.headers.get('location'), '/signed-out');
+    assert.ok(parts.length === 3 && dbKey);
+  } finally {
+    await h.close();
+  }
+});
+

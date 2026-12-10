@@ -12,6 +12,11 @@ import {
   type OidcService,
   type ValidatedAuthorizeParams,
 } from '../services/oidcService.ts';
+import { MFA_CHALLENGE_COOKIE_NAME } from '../services/authService.ts';
+import {
+  clearNamedHttpOnlyCookie,
+  clearSessionCookie,
+} from '../services/sessionCookie.ts';
 
 function setNoStoreHeaders(res: Response): void {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -96,6 +101,14 @@ export function createOAuthRouter(deps: {
   const userInfoLimiter = createRateLimiter({
     bucket: 'oauth_userinfo',
     maxRequests: 120,
+    windowSeconds: 300,
+    keyResolver: (req) => extractClientIp(req),
+    store: rateLimitStore,
+  });
+
+  const logoutLimiter = createRateLimiter({
+    bucket: 'oauth_logout',
+    maxRequests: 60,
     windowSeconds: 300,
     keyResolver: (req) => extractClientIp(req),
     store: rateLimitStore,
@@ -375,6 +388,42 @@ export function createOAuthRouter(deps: {
 
   router.get('/oauth/userinfo', userInfoLimiter, handleUserInfo);
   router.post('/oauth/userinfo', userInfoLimiter, handleUserInfo);
+
+  // ---------------------------------------------------------------------------
+  // 7. OIDC RP-Initiated Logout (End Session Endpoint)
+  // ---------------------------------------------------------------------------
+  const handleEndSession = async (req: Request, res: Response) => {
+    setNoStoreHeaders(res);
+
+    const body =
+      req.method === 'POST' && req.body && typeof req.body === 'object'
+        ? (req.body as Record<string, unknown>)
+        : {};
+
+    const readParam = (name: string): unknown =>
+      body[name] !== undefined ? body[name] : req.query[name];
+
+    try {
+      const result = await oidcService.handleEndSessionRequest(req, {
+        idTokenHint: readParam('id_token_hint'),
+        postLogoutRedirectUri: readParam('post_logout_redirect_uri'),
+        state: readParam('state'),
+        clientId: readParam('client_id'),
+      });
+
+      if (result.clearCookies) {
+        clearSessionCookie(req, res, config);
+        clearNamedHttpOnlyCookie(req, res, config, MFA_CHALLENGE_COOKIE_NAME);
+      }
+
+      res.redirect(302, result.redirectUrl);
+    } catch (error) {
+      sendOAuthJsonError(res, error, 'logout');
+    }
+  };
+
+  router.get('/oauth/logout', logoutLimiter, handleEndSession);
+  router.post('/oauth/logout', logoutLimiter, handleEndSession);
 
   return router;
 }

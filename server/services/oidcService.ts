@@ -52,6 +52,7 @@ export interface ValidatedAuthorizeParams {
     requirePkce: boolean;
     allowedScopes: string[];
     redirectUris: string[];
+    postLogoutRedirectUris: string[];
     domainVerifiedAt?: Date | null;
   };
   redirectUri: string;
@@ -124,6 +125,58 @@ export function isValidRegisteredRedirectUri(
   } catch {
     return false;
   }
+}
+
+export function isValidRegisteredPostLogoutRedirectUri(
+  rawUri: string,
+  registeredUris: readonly string[],
+  allowLocalhost: boolean
+): boolean {
+  if (!rawUri || rawUri.includes('*') || /[\s\u0000-\u001f]/.test(rawUri)) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUri);
+  } catch {
+    return false;
+  }
+
+  if (parsed.hash || parsed.username || parsed.password) {
+    return false;
+  }
+
+  const isLocalHttp =
+    allowLocalhost &&
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+  if (parsed.protocol !== 'https:' && !isLocalHttp) {
+    return false;
+  }
+
+  if (registeredUris.includes(rawUri)) {
+    return true;
+  }
+
+  // Allow origin root equivalence (e.g., https://opastar.com vs https://opastar.com/)
+  if (parsed.pathname === '/' && !parsed.search) {
+    return registeredUris.some((candidate) => {
+      try {
+        const reg = new URL(candidate);
+        return (
+          reg.origin === parsed.origin &&
+          reg.pathname === '/' &&
+          !reg.search &&
+          !reg.hash
+        );
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  return false;
 }
 
 export function buildOAuthRedirectUrl(
@@ -239,6 +292,7 @@ export class OidcService {
       userinfo_endpoint: `${issuer}/oauth/userinfo`,
       jwks_uri: `${issuer}/oauth/jwks`,
       revocation_endpoint: `${issuer}/oauth/revoke`,
+      end_session_endpoint: `${issuer}/oauth/logout`,
       response_types_supported: ['code'],
       response_modes_supported: ['query'],
       grant_types_supported: ['authorization_code', 'refresh_token'],
@@ -451,6 +505,7 @@ export class OidcService {
         requirePkce: true,
         allowedScopes: true,
         redirectUris: true,
+        postLogoutRedirectUris: true,
         status: true,
         domainVerifiedAt: true,
       },
@@ -478,6 +533,7 @@ export class OidcService {
       requirePkce: client.requirePkce,
       allowedScopes: client.allowedScopes,
       redirectUris: client.redirectUris,
+      postLogoutRedirectUris: client.postLogoutRedirectUris ?? [],
       domainVerifiedAt: client.domainVerifiedAt,
     };
 
@@ -1819,6 +1875,293 @@ export class OidcService {
     }
   }
 
+  private async resolveSigningKeyByKid(kid: string): Promise<{
+    kid: string;
+    status: string;
+    publicJwk: Record<string, unknown>;
+  } | null> {
+    const prisma = this.databaseService.getClient();
+    const cachedKey = this.publicKeyByKidCache.get(kid);
+    if (cachedKey && Date.now() - cachedKey.cachedAtMs < SIGNING_KEY_CACHE_TTL_MS) {
+      return {
+        kid,
+        status: cachedKey.status,
+        publicJwk: cachedKey.publicJwk,
+      };
+    }
+
+    const dbKey = await prisma.oidcSigningKey.findUnique({
+      where: { kid },
+      select: {
+        kid: true,
+        status: true,
+        publicJwk: true,
+      },
+    });
+    if (!dbKey) {
+      return null;
+    }
+
+    const resolved = {
+      kid: dbKey.kid,
+      status: dbKey.status,
+      publicJwk: dbKey.publicJwk as Record<string, unknown>,
+    };
+    if (['active', 'verify_only'].includes(dbKey.status)) {
+      if (this.publicKeyByKidCache.size >= 64) {
+        const oldest = this.publicKeyByKidCache.keys().next().value;
+        if (oldest) this.publicKeyByKidCache.delete(oldest);
+      }
+      this.publicKeyByKidCache.set(kid, {
+        status: dbKey.status,
+        publicJwk: resolved.publicJwk,
+        cachedAtMs: Date.now(),
+      });
+    }
+    return resolved;
+  }
+
+  private async verifyIdTokenHint(rawHint: string): Promise<{
+    sub: string;
+    clientId: string;
+  }> {
+    const token = rawHint.trim();
+    const segments = token.split('.');
+    if (segments.length !== 3) {
+      throw new OAuthProtocolError(400, 'invalid_request', 'Malformed id_token_hint.');
+    }
+
+    let header: { alg?: string; kid?: string };
+    try {
+      header = JSON.parse(Buffer.from(segments[0], 'base64url').toString('utf8')) as {
+        alg?: string;
+        kid?: string;
+      };
+    } catch {
+      throw new OAuthProtocolError(400, 'invalid_request', 'Malformed id_token_hint header.');
+    }
+
+    if (header.alg !== 'EdDSA' || !header.kid) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'Unsupported id_token_hint signing algorithm or missing key ID.'
+      );
+    }
+
+    const signingKey = await this.resolveSigningKeyByKid(header.kid);
+    if (!signingKey || !['active', 'verify_only'].includes(signingKey.status)) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'Unknown or retired id_token_hint signing key.'
+      );
+    }
+
+    let payload: Record<string, unknown>;
+    try {
+      const verified = verifyEdDsaJwt({
+        token,
+        publicJwk: signingKey.publicJwk as crypto.JsonWebKey & {
+          kty: 'OKP';
+          crv: 'Ed25519';
+          x: string;
+        },
+        expectedIssuer: this.getIssuer(),
+        ignoreExpiration: true,
+      });
+      payload = verified.payload;
+    } catch (err) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        err instanceof Error ? err.message : 'Invalid id_token_hint signature.'
+      );
+    }
+
+    if (payload.token_use === 'access') {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'id_token_hint must be an ID token, not an access token.'
+      );
+    }
+
+    const sub = typeof payload.sub === 'string' ? payload.sub.trim() : '';
+    const azp = typeof payload.azp === 'string' ? payload.azp.trim() : '';
+    const aud =
+      typeof payload.aud === 'string'
+        ? payload.aud.trim()
+        : Array.isArray(payload.aud) && typeof payload.aud[0] === 'string'
+          ? payload.aud[0].trim()
+          : '';
+    const clientId = azp || aud;
+
+    if (!sub || !clientId) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'id_token_hint is missing required subject or audience claims.'
+      );
+    }
+
+    return { sub, clientId };
+  }
+
+  async handleEndSessionRequest(
+    req: Request,
+    rawParams: {
+      idTokenHint?: unknown;
+      postLogoutRedirectUri?: unknown;
+      state?: unknown;
+      clientId?: unknown;
+    }
+  ): Promise<{ redirectUrl: string; clearCookies: boolean; revokedSession: boolean }> {
+    this.ensureDb();
+
+    const fetchDest = (req.header('sec-fetch-dest') || '').trim().toLowerCase();
+    if (
+      fetchDest &&
+      ['image', 'script', 'style', 'font', 'audio', 'video'].includes(fetchDest)
+    ) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'Logout endpoint cannot be invoked as a subresource.'
+      );
+    }
+
+    const idTokenHint =
+      typeof rawParams.idTokenHint === 'string' ? rawParams.idTokenHint.trim() : '';
+    const postLogoutRedirectUri =
+      typeof rawParams.postLogoutRedirectUri === 'string'
+        ? rawParams.postLogoutRedirectUri.trim()
+        : '';
+    const state = typeof rawParams.state === 'string' ? rawParams.state.trim() : '';
+    const clientIdParam =
+      typeof rawParams.clientId === 'string' ? rawParams.clientId.trim() : '';
+
+    if (state.length > 256) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'Invalid state parameter length.'
+      );
+    }
+
+    const [verifiedHint, session] = await Promise.all([
+      idTokenHint ? this.verifyIdTokenHint(idTokenHint) : Promise.resolve(null),
+      this.resolveAuthenticatedSessionFromRequest(req).catch(() => null),
+    ]);
+
+    if (verifiedHint && clientIdParam && verifiedHint.clientId !== clientIdParam) {
+      throw new OAuthProtocolError(
+        400,
+        'invalid_request',
+        'client_id does not match id_token_hint.'
+      );
+    }
+
+    const effectiveClientId = verifiedHint?.clientId || clientIdParam;
+    const client = effectiveClientId
+      ? await this.getActiveAuthorizeClient(effectiveClientId)
+      : null;
+
+    if (postLogoutRedirectUri) {
+      if (!client) {
+        throw new OAuthProtocolError(
+          400,
+          'invalid_request',
+          'post_logout_redirect_uri requires an active client_id or id_token_hint.'
+        );
+      }
+
+      if (!verifiedHint && !client.isFirstParty) {
+        throw new OAuthProtocolError(
+          400,
+          'invalid_request',
+          'Third-party post_logout_redirect_uri requires a valid id_token_hint.'
+        );
+      }
+
+      if (
+        !isValidRegisteredPostLogoutRedirectUri(
+          postLogoutRedirectUri,
+          client.postLogoutRedirectUris,
+          !this.config.isProduction
+        )
+      ) {
+        throw new OAuthProtocolError(
+          400,
+          'invalid_request',
+          'Invalid or unregistered post_logout_redirect_uri.'
+        );
+      }
+    }
+
+    let clearCookies = false;
+    let revokedSession = false;
+
+    if (session) {
+      const hintMatchesUser = !verifiedHint || verifiedHint.sub === session.userId;
+      if (hintMatchesUser) {
+        const prisma = this.databaseService.getClient();
+        const now = new Date();
+        const deviceCtx = parseDeviceContext(req, this.config.sessionSecret);
+
+        await prisma.$transaction([
+          prisma.session.update({
+            where: { id: session.sessionId },
+            data: { revokedAt: now },
+          }),
+          prisma.oAuthRefreshToken.updateMany({
+            where: {
+              userId: session.userId,
+              ...(client ? { clientId: client.id } : {}),
+              sessionId: session.sessionId,
+              revokedAt: null,
+            },
+            data: {
+              revokedAt: now,
+              revokedReason: 'oidc_end_session',
+            },
+          }),
+          prisma.securityAuditLog.create({
+            data: {
+              userId: session.userId,
+              actorType: 'user',
+              eventType: 'Signed out',
+              outcome: 'Success',
+              clientId: client?.id ?? null,
+              ipAddress: deviceCtx.ipAddress,
+              userAgent: deviceCtx.userAgent,
+              deviceSummary: deviceCtx.deviceName,
+              metadata: {
+                via: 'oidc_end_session',
+                requestedClientId: effectiveClientId || null,
+              },
+            },
+          }),
+        ]);
+
+        clearCookies = true;
+        revokedSession = true;
+      }
+    } else if (!verifiedHint) {
+      clearCookies = true;
+    }
+
+    const redirectUrl = postLogoutRedirectUri
+      ? buildOAuthRedirectUrl(postLogoutRedirectUri, state ? { state } : {})
+      : '/signed-out';
+
+    return {
+      redirectUrl,
+      clearCookies,
+      revokedSession,
+    };
+  }
+
   async getUserInfoFromBearerToken(bearerToken: string): Promise<Record<string, unknown>> {
     this.ensureDb();
     const token = bearerToken.trim();
@@ -1850,47 +2193,7 @@ export class OidcService {
     }
 
     const prisma = this.databaseService.getClient();
-    const cachedKey = this.publicKeyByKidCache.get(header.kid);
-    let signingKey: {
-      kid: string;
-      status: string;
-      publicJwk: Record<string, unknown>;
-    } | null = null;
-
-    if (cachedKey && Date.now() - cachedKey.cachedAtMs < SIGNING_KEY_CACHE_TTL_MS) {
-      signingKey = {
-        kid: header.kid,
-        status: cachedKey.status,
-        publicJwk: cachedKey.publicJwk,
-      };
-    } else {
-      const dbKey = await prisma.oidcSigningKey.findUnique({
-        where: { kid: header.kid },
-        select: {
-          kid: true,
-          status: true,
-          publicJwk: true,
-        },
-      });
-      if (dbKey) {
-        signingKey = {
-          kid: dbKey.kid,
-          status: dbKey.status,
-          publicJwk: dbKey.publicJwk as Record<string, unknown>,
-        };
-        if (['active', 'verify_only'].includes(dbKey.status)) {
-          if (this.publicKeyByKidCache.size >= 64) {
-            const oldest = this.publicKeyByKidCache.keys().next().value;
-            if (oldest) this.publicKeyByKidCache.delete(oldest);
-          }
-          this.publicKeyByKidCache.set(header.kid, {
-            status: dbKey.status,
-            publicJwk: signingKey.publicJwk,
-            cachedAtMs: Date.now(),
-          });
-        }
-      }
-    }
+    const signingKey = await this.resolveSigningKeyByKid(header.kid);
 
     if (!signingKey || !['active', 'verify_only'].includes(signingKey.status)) {
       throw new OAuthProtocolError(401, 'invalid_token', 'Unknown or retired signing key.');

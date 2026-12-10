@@ -282,6 +282,7 @@ export function verifyEdDsaJwt(params: {
   expectedIssuer?: string;
   expectedAudience?: string;
   nowEpochSeconds?: number;
+  ignoreExpiration?: boolean;
 }): VerifiedJwtResult {
   const segments = params.token.split('.');
   if (segments.length !== 3) {
@@ -316,7 +317,7 @@ export function verifyEdDsaJwt(params: {
   ) as Record<string, unknown>;
 
   const now = params.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
-  if (typeof payload.exp === 'number' && payload.exp <= now) {
+  if (!params.ignoreExpiration && typeof payload.exp === 'number' && payload.exp <= now) {
     throw new Error('JWT has expired.');
   }
   if (typeof payload.nbf === 'number' && payload.nbf > now) {
