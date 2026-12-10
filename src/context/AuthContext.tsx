@@ -19,6 +19,7 @@ import {
   isServerOAuthNavigationPath,
   shouldBypassAutoRedirectOnSignIn,
 } from '../lib/navigationPolicy';
+import { clearCachedAccountSummary } from '../lib/accountSummaryCache';
 import { ServiceError, UserProfile } from '../services/types';
 import { useAuthDraft } from './AuthDraftContext';
 
@@ -116,6 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           if (!snapshot || !snapshot.emailVerified) {
             const wasSignedIn = Boolean(userRef.current);
+            clearCachedAccountSummary();
             await backend.auth.clearLocalSession();
             clearSignInDraft();
             userRef.current = null;
@@ -269,6 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     return subscribeCrossTabAuthEvents((evt) => {
       if (evt.type === 'signed-out') {
+        clearCachedAccountSummary();
         void backend.auth.clearLocalSession();
         clearSignInDraft();
         userRef.current = null;
@@ -324,6 +327,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [backend]);
 
+  const [signOutNavPending, setSignOutNavPending] = useState(false);
+
+  useEffect(() => {
+    if (!signOutNavPending) return;
+    if (!isAccountRoutePath(location.pathname)) {
+      signingOutRef.current = false;
+      setSigningOut(false);
+      setSignOutNavPending(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signingOutRef.current = false;
+      setSigningOut(false);
+      setSignOutNavPending(false);
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, signOutNavPending]);
+
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
       if (signOutPromiseRef.current) {
@@ -335,8 +356,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       signingOutRef.current = true;
       setSigningOut(true);
+      setSignOutNavPending(false);
       setSessionWarningOpen(false);
       clearSignInDraft();
+      clearCachedAccountSummary();
 
       const promise = (async () => {
         try {
@@ -347,8 +370,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSessionInvalidated(reason === 'timeout');
           setUser(null);
           navigate(targetRoute, { replace: true });
-          signingOutRef.current = false;
-          setSigningOut(false);
+          if (isAccountRoutePath(locationRef.current.pathname)) {
+            setSignOutNavPending(true);
+          } else {
+            signingOutRef.current = false;
+            setSigningOut(false);
+          }
           signOutPromiseRef.current = null;
         }
       })();

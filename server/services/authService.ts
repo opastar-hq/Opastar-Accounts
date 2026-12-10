@@ -1209,7 +1209,7 @@ export class AuthService {
     });
     if (!existing || existing.revokedAt !== null) return;
 
-    await prisma.$transaction([
+    const txOps: Array<any> = [
       prisma.session.update({
         where: { id: existing.id },
         data: { revokedAt: now },
@@ -1225,7 +1225,29 @@ export class AuthService {
           deviceSummary: deviceCtx.deviceName,
         },
       }),
-    ]);
+    ];
+
+    if (
+      'oAuthRefreshToken' in prisma &&
+      prisma.oAuthRefreshToken &&
+      typeof prisma.oAuthRefreshToken.updateMany === 'function'
+    ) {
+      txOps.push(
+        prisma.oAuthRefreshToken.updateMany({
+          where: {
+            userId: existing.userId,
+            sessionId: existing.id,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: now,
+            revokedReason: 'central_signout',
+          },
+        })
+      );
+    }
+
+    await prisma.$transaction(txOps);
   }
 
   async reauthenticate(

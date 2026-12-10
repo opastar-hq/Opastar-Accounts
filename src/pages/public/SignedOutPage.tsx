@@ -34,10 +34,8 @@ export function SignedOutPage() {
         <div className="flex flex-wrap-reverse items-center justify-between gap-3 pt-1">
           <a
             href="https://opastar.com"
-            target="_blank"
-            rel="noopener noreferrer"
             style={{ color: 'var(--color-link)' }}
-            className="text-[14px] font-semibold hover:underline px-1 py-2"
+            className="inline-flex min-h-[44px] items-center text-[14px] font-semibold hover:underline px-1"
           >
             {copy.returnHome}
           </a>

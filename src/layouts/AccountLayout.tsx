@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, useLocation } from 'react-router-dom';
 import {
   Database,
   Home,
   Laptop,
   LayoutGrid,
+  MoreHorizontal,
   Shield,
   SlidersHorizontal,
   User,
@@ -27,9 +28,49 @@ const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   preferences: SlidersHorizontal,
 };
 
+const MOBILE_PRIMARY_IDS = new Set(['overview', 'profile', 'security', 'products']);
+const MOBILE_MORE_PATHS = new Set(['/account/devices', '/account/privacy', '/account/preferences']);
+
 export function AccountLayout({ children }: { children: React.ReactNode }) {
   const { signedIn, loading, signingOut, revalidatingSession, sessionInvalidated } = useAuth();
   const location = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(target) &&
+        moreTriggerRef.current &&
+        !moreTriggerRef.current.contains(target)
+      ) {
+        setMoreOpen(false);
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMoreOpen(false);
+        moreTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [moreOpen]);
 
   if (signingOut) {
     return (
@@ -86,10 +127,18 @@ export function AccountLayout({ children }: { children: React.ReactNode }) {
     return <Navigate to="/signin" state={{ from: location.pathname }} replace />;
   }
 
+  const mobilePrimaryItems = contentEn.account.nav.filter((item) =>
+    MOBILE_PRIMARY_IDS.has(item.id)
+  );
+  const mobileMoreItems = contentEn.account.nav.filter(
+    (item) => !MOBILE_PRIMARY_IDS.has(item.id)
+  );
+  const isMoreRouteActive = MOBILE_MORE_PATHS.has(location.pathname);
+
   return (
     <div
       style={{ backgroundColor: 'var(--color-background)', color: 'var(--color-text)' }}
-      className="min-h-screen flex flex-col relative pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0"
+      className="min-h-screen flex flex-col relative pb-[calc(68px+env(safe-area-inset-bottom))] md:pb-0"
     >
       <a
         href="#main-content"
@@ -147,7 +196,51 @@ export function AccountLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile "More" upward drawer menu */}
+      {moreOpen && (
+        <div
+          ref={moreMenuRef}
+          role="menu"
+          aria-label="More account sections"
+          style={{
+            backgroundColor: 'var(--color-popover-bg)',
+            borderColor: 'var(--color-card-border)',
+            color: 'var(--color-text)',
+            boxShadow: 'var(--shadow-inset), var(--shadow-popover)',
+            backdropFilter: 'var(--backdrop-card)',
+            WebkitBackdropFilter: 'var(--backdrop-card)',
+          }}
+          className="fixed right-3 bottom-[calc(70px+env(safe-area-inset-bottom))] z-40 w-[220px] rounded-[18px] border p-2 md:hidden"
+        >
+          {mobileMoreItems.map((item) => {
+            const Icon = NAV_ICONS[item.id] ?? Home;
+            return (
+              <NavLink
+                key={item.id}
+                to={item.path}
+                role="menuitem"
+                onClick={() => setMoreOpen(false)}
+                style={({ isActive }) =>
+                  isActive
+                    ? {
+                        backgroundColor: 'var(--color-accent-tint)',
+                        color: 'var(--color-link)',
+                      }
+                    : {
+                        color: 'var(--color-text)',
+                      }
+                }
+                className="opastar-transition flex min-h-[44px] items-center gap-2.5 rounded-[12px] px-3 py-2 text-[14px] font-medium hover:bg-[var(--color-border-subtle)]"
+              >
+                <Icon className="h-4 w-4 shrink-0 opacity-80" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Mobile 5-slot bottom tab bar (zero horizontal clipping on small screens) */}
       <nav
         aria-label="Mobile account navigation"
         style={{
@@ -156,19 +249,15 @@ export function AccountLayout({ children }: { children: React.ReactNode }) {
           backdropFilter: 'var(--backdrop-card)',
           WebkitBackdropFilter: 'var(--backdrop-card)',
         }}
-        className="fixed inset-x-0 bottom-0 z-30 flex min-h-[58px] items-center justify-start sm:justify-around gap-0.5 overflow-x-auto border-t px-2 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center gap-1 border-t px-2 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))] md:hidden"
       >
-        {contentEn.account.nav.map((item) => {
+        {mobilePrimaryItems.map((item) => {
           const Icon = NAV_ICONS[item.id] ?? Home;
           const shortLabel =
             item.id === 'profile'
               ? 'Info'
               : item.id === 'products'
               ? 'Apps'
-              : item.id === 'privacy'
-              ? 'Privacy'
-              : item.id === 'preferences'
-              ? 'Prefs'
               : item.label;
 
           return (
@@ -180,13 +269,34 @@ export function AccountLayout({ children }: { children: React.ReactNode }) {
                 color: isActive ? 'var(--color-link)' : 'var(--color-text-secondary)',
                 backgroundColor: isActive ? 'var(--color-accent-tint)' : 'transparent',
               })}
-              className="opastar-transition flex min-h-[44px] min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0"
+              className="opastar-transition flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1 text-[11px] font-semibold"
             >
               <Icon className="h-4.5 w-4.5 shrink-0" />
-              <span>{shortLabel}</span>
+              <span className="truncate max-w-full">{shortLabel}</span>
             </NavLink>
           );
         })}
+
+        <button
+          ref={moreTriggerRef}
+          type="button"
+          onClick={() => setMoreOpen((prev) => !prev)}
+          aria-expanded={moreOpen}
+          aria-haspopup="menu"
+          aria-label="More account sections"
+          style={{
+            color:
+              moreOpen || isMoreRouteActive
+                ? 'var(--color-link)'
+                : 'var(--color-text-secondary)',
+            backgroundColor:
+              moreOpen || isMoreRouteActive ? 'var(--color-accent-tint)' : 'transparent',
+          }}
+          className="opastar-transition flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1 text-[11px] font-semibold cursor-pointer"
+        >
+          <MoreHorizontal className="h-4.5 w-4.5 shrink-0" />
+          <span className="truncate max-w-full">More</span>
+        </button>
       </nav>
 
       <Footer />

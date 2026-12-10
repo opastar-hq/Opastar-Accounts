@@ -21,6 +21,10 @@ import { ProductIcon } from '../../design/components/ProductIcon';
 import { Skeleton } from '../../design/components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useBackend } from '../../lib/useBackend';
+import {
+  getCachedAccountSummary,
+  setCachedAccountSummary,
+} from '../../lib/accountSummaryCache';
 import { contentEn } from '../../content/content.en';
 import { ConnectedProduct, SecurityState, SessionDevice } from '../../services/types';
 
@@ -29,14 +33,19 @@ export function OverviewPage() {
   const backend = useBackend();
   const copy = contentEn.account.overview;
 
-  const [loading, setLoading] = useState(true);
+  const initialCache = getCachedAccountSummary(user?.id);
+
+  const [loading, setLoading] = useState(() => !initialCache);
   const [loadError, setLoadError] = useState('');
-  const [security, setSecurity] = useState<SecurityState | null>(null);
-  const [devices, setDevices] = useState<SessionDevice[]>([]);
-  const [products, setProducts] = useState<ConnectedProduct[]>([]);
+  const [security, setSecurity] = useState<SecurityState | null>(() => initialCache?.security ?? null);
+  const [devices, setDevices] = useState<SessionDevice[]>(() => initialCache?.devices ?? []);
+  const [products, setProducts] = useState<ConnectedProduct[]>(() => initialCache?.products ?? []);
 
   const loadOverview = useCallback(async () => {
-    setLoading(true);
+    const hasWarmCache = Boolean(getCachedAccountSummary(user?.id));
+    if (!hasWarmCache) {
+      setLoading(true);
+    }
     setLoadError('');
     try {
       const [sec, devs, prods] = await Promise.all([
@@ -47,14 +56,24 @@ export function OverviewPage() {
       setSecurity(sec);
       setDevices(devs);
       setProducts(prods);
+      if (user?.id) {
+        setCachedAccountSummary({
+          userId: user.id,
+          security: sec,
+          devices: devs,
+          products: prods,
+        });
+      }
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : 'Unable to load account summary right now.'
-      );
+      if (!hasWarmCache) {
+        setLoadError(
+          err instanceof Error ? err.message : 'Unable to load account summary right now.'
+        );
+      }
     } finally {
       setLoading(false);
     }
-  }, [backend]);
+  }, [backend, user?.id]);
 
   useEffect(() => {
     void loadOverview();
