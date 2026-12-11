@@ -17,6 +17,7 @@ import {
 import { SignInPage } from './pages/public/SignInPage';
 import { MfaPage } from './pages/public/MfaPage';
 import { SignedOutPage } from './pages/public/SignedOutPage';
+import { OverviewPage } from './pages/account/OverviewPage';
 
 const RegisterPage = lazy(() =>
   import('./pages/public/RegisterPage').then((m) => ({ default: m.RegisterPage }))
@@ -40,9 +41,6 @@ const ErrorPage = lazy(() =>
   import('./pages/public/ErrorPage').then((m) => ({ default: m.ErrorPage }))
 );
 
-const OverviewPage = lazy(() =>
-  import('./pages/account/OverviewPage').then((m) => ({ default: m.OverviewPage }))
-);
 const ProfilePage = lazy(() =>
   import('./pages/account/ProfilePage').then((m) => ({ default: m.ProfilePage }))
 );

@@ -21,7 +21,11 @@ interface HealthResponse {
   };
 }
 
-export function Footer() {
+interface FooterProps {
+  showThemeToggle?: boolean;
+}
+
+export function Footer({ showThemeToggle = true }: FooterProps = {}) {
   const backend = useBackend();
   const [activeLegal, setActiveLegal] = useState<LegalKey | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
@@ -127,7 +131,7 @@ export function Footer() {
           >
             {contentEn.brand.copyright}
           </p>
-          <ThemeToggle showLabels />
+          {showThemeToggle && <ThemeToggle showLabels />}
         </div>
       </div>
 

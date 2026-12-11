@@ -681,9 +681,16 @@ export class AccountService {
         productStatus = 'Disconnected';
       }
 
-      const cleanDescription = (client.description || '')
+      const strippedDescription = (client.description || '')
         .replace(/\s*\(BFF confidential client\)\s*$/i, '')
         .trim();
+      const defaultFirstPartyDescription =
+        client.clientId === 'opastar-web'
+          ? 'Opastar ecosystem home and product portal'
+          : client.clientId === 'kespend'
+            ? 'Calm personal finance & expense clarity'
+            : '';
+      const cleanDescription = strippedDescription || defaultFirstPartyDescription;
 
       return {
         id: client.clientId,

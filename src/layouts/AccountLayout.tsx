@@ -269,7 +269,7 @@ export function AccountLayout({ children }: { children: React.ReactNode }) {
         </button>
       </nav>
 
-      <Footer />
+      <Footer showThemeToggle={false} />
       <SessionTimeoutModal />
     </div>
   );

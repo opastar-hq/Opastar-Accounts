@@ -230,12 +230,7 @@ export function OverviewPage() {
                       </span>
                     </div>
                     {item.done ? (
-                      <span
-                        style={{ color: 'var(--color-success)' }}
-                        className="text-[12px] font-semibold shrink-0"
-                      >
-                        Done
-                      </span>
+                      <span className="sr-only">Done</span>
                     ) : (
                       <Link to={item.to} className="shrink-0 self-start sm:self-center">
                         <Button variant="secondary" size="sm">
@@ -260,7 +255,7 @@ export function OverviewPage() {
                 title: 'Personal info',
                 desc:
                   user?.opastarEmail && user?.email && user.email !== user.opastarEmail
-                    ? `${user.opastarEmail} · ${user.email}`
+                    ? `${user.opastarEmail}\n${user.email}`
                     : user?.opastarEmail || user?.email || 'Name and primary email',
                 isLoadingDesc: false,
                 Icon: User,
@@ -308,6 +303,17 @@ export function OverviewPage() {
                         <p className="text-[15px] font-semibold truncate">{title}</p>
                         {isLoadingDesc ? (
                           <Skeleton className="h-4 w-36 mt-1" />
+                        ) : desc.includes('\n') ? (
+                          <div
+                            style={{ color: 'var(--color-text-secondary)' }}
+                            className="text-[13px] leading-[1.35] tabular-nums"
+                          >
+                            {desc.split('\n').map((line) => (
+                              <p key={line} className="truncate">
+                                {line}
+                              </p>
+                            ))}
+                          </div>
                         ) : (
                           <p
                             style={{ color: 'var(--color-text-secondary)' }}
@@ -368,7 +374,11 @@ export function OverviewPage() {
                       {product.status}
                     </Badge>
                   }
-                  subtitle={`${product.domain} · ${product.description}`}
+                  subtitle={
+                    product.description
+                      ? `${product.domain} · ${product.description}`
+                      : product.domain
+                  }
                   trailing={
                     product.status === 'Active' ? (
                       <a href={product.href} target="_blank" rel="noopener noreferrer">
