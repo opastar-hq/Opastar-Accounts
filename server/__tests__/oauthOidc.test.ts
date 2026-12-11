@@ -1636,3 +1636,48 @@ test('OIDC RP-Initiated Logout (/oauth/logout) validates redirects & id_token_hi
   }
 });
 
+test('Unauthenticated GET /oauth/authorize for first-party opastar-web skips cold DB queries and verifies live DB after login', async () => {
+  const h = await createHarness();
+  try {
+    let clientLookups = 0;
+    let sessionLookups = 0;
+    const mockPrisma = h.mockDb.databaseService.getClient() as any;
+    const rawClientFindUnique = mockPrisma.oAuthClient.findUnique;
+    const rawSessionFindUnique = mockPrisma.session.findUnique;
+
+    mockPrisma.oAuthClient.findUnique = async (args: any) => {
+      clientLookups += 1;
+      return rawClientFindUnique(args);
+    };
+    mockPrisma.session.findUnique = async (args: any) => {
+      sessionLookups += 1;
+      return rawSessionFindUnique(args);
+    };
+
+    const pkce = createPkcePair();
+    const authUrl = `${h.baseUrl}/oauth/authorize?client_id=opastar-web&redirect_uri=${encodeURIComponent('https://opastar.com/auth/callback')}&response_type=code&scope=${encodeURIComponent('openid profile email')}&state=st_fast_cold&code_challenge=${pkce.challenge}&code_challenge_method=S256`;
+
+    // 1. Unauthenticated request must immediately redirect to /signin without touching DB
+    const fastRes = await fetch(authUrl, { redirect: 'manual' });
+    assert.equal(fastRes.status, 302);
+    assert.ok(fastRes.headers.get('location')!.startsWith('/signin?from='));
+    assert.equal(clientLookups, 0);
+    assert.equal(sessionLookups, 0);
+
+    // 2. Once authenticated (session cookie present), live DB lookup DOES run before issuing code
+    const authedRes = await fetch(authUrl, {
+      headers: { Cookie: h.sessionCookie },
+      redirect: 'manual',
+    });
+    assert.equal(authedRes.status, 302);
+    const authedLoc = new URL(authedRes.headers.get('location')!);
+    assert.equal(authedLoc.origin, 'https://opastar.com');
+    assert.ok(authedLoc.searchParams.get('code'));
+    assert.equal(clientLookups, 1);
+    assert.equal(sessionLookups, 1);
+  } finally {
+    await h.close();
+  }
+});
+
+

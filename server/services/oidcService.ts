@@ -15,6 +15,7 @@ import type { DatabaseService } from './databaseService.ts';
 import type { DeveloperService } from './developerService.ts';
 import { hashSessionToken } from '../middleware/requireAuth.ts';
 import { parseDeviceContext } from './userMapper.ts';
+import { buildDefaultOAuthClientSeeds } from './oauthClientSeed.ts';
 
 export const OAUTH_AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 export const OAUTH_ACCESS_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes
@@ -235,6 +236,7 @@ export class OidcService {
     }
   >();
   private readonly verifiedSecretCache = new Set<string>();
+  private readonly defaultFirstPartySeedMap = new Map<string, ValidatedAuthorizeParams['client']>();
 
   constructor(
     private readonly config: ServerConfig,
@@ -242,6 +244,36 @@ export class OidcService {
     private readonly developerService: DeveloperService
   ) {
     this.encryptor = new VersionedAesGcmEncryptor(config.encryptionKeyRing);
+    for (const seed of buildDefaultOAuthClientSeeds({
+      includeLocalDevRedirects: !config.isProduction,
+    })) {
+      if (seed.clientId === 'opastar-web' || seed.clientId === 'kespend') {
+        this.defaultFirstPartySeedMap.set(seed.clientId, {
+          id: seed.clientId,
+          clientId: seed.clientId,
+          clientType: seed.clientType,
+          name: seed.name,
+          domain: seed.domain,
+          href: seed.href,
+          description: seed.description,
+          isFirstParty: seed.isFirstParty,
+          requirePkce: seed.requirePkce,
+          allowedScopes: seed.allowedScopes,
+          redirectUris: seed.redirectUris,
+          postLogoutRedirectUris: seed.postLogoutRedirectUris,
+          domainVerifiedAt: null,
+        });
+      }
+    }
+  }
+
+  hasSessionCookie(req: Request): boolean {
+    const cookies = (req.cookies ?? {}) as Record<string, unknown>;
+    const cookieToken =
+      typeof cookies[this.config.sessionCookieName] === 'string'
+        ? String(cookies[this.config.sessionCookieName]).trim()
+        : '';
+    return Boolean(cookieToken);
   }
 
   private ensureDb(): void {
@@ -483,11 +515,29 @@ export class OidcService {
   }
 
   private async getActiveAuthorizeClient(
-    clientId: string
+    clientId: string,
+    options?: {
+      allowStaticFirstPartyFallback?: boolean;
+      candidateRedirectUri?: string;
+    }
   ): Promise<ValidatedAuthorizeParams['client'] | null> {
     const cached = this.activeClientCache.get(clientId);
     if (cached && Date.now() - cached.cachedAtMs < CLIENT_CACHE_TTL_MS) {
       return cached.client;
+    }
+
+    if (options?.allowStaticFirstPartyFallback && options.candidateRedirectUri) {
+      const seedClient = this.defaultFirstPartySeedMap.get(clientId);
+      if (
+        seedClient &&
+        isValidRegisteredRedirectUri(
+          options.candidateRedirectUri,
+          seedClient.redirectUris,
+          !this.config.isProduction
+        )
+      ) {
+        return seedClient;
+      }
     }
 
     const prisma = this.databaseService.getClient();
@@ -544,17 +594,22 @@ export class OidcService {
     return normalizedClient;
   }
 
-  async validateAuthorizeParams(rawParams: {
-    clientId?: unknown;
-    redirectUri?: unknown;
-    responseType?: unknown;
-    scope?: unknown;
-    state?: unknown;
-    codeChallenge?: unknown;
-    codeChallengeMethod?: unknown;
-    nonce?: unknown;
-    prompt?: unknown;
-  }): Promise<ValidatedAuthorizeParams> {
+  async validateAuthorizeParams(
+    rawParams: {
+      clientId?: unknown;
+      redirectUri?: unknown;
+      responseType?: unknown;
+      scope?: unknown;
+      state?: unknown;
+      codeChallenge?: unknown;
+      codeChallengeMethod?: unknown;
+      nonce?: unknown;
+      prompt?: unknown;
+    },
+    options?: {
+      allowStaticFirstPartyFallback?: boolean;
+    }
+  ): Promise<ValidatedAuthorizeParams> {
     this.ensureDb();
 
     const clientId = typeof rawParams.clientId === 'string' ? rawParams.clientId.trim() : '';
@@ -565,7 +620,10 @@ export class OidcService {
       throw new OAuthProtocolError(400, 'invalid_request', 'Missing client_id parameter.');
     }
 
-    const client = await this.getActiveAuthorizeClient(clientId);
+    const client = await this.getActiveAuthorizeClient(clientId, {
+      allowStaticFirstPartyFallback: options?.allowStaticFirstPartyFallback,
+      candidateRedirectUri: redirectUri,
+    });
 
     if (!client) {
       throw new OAuthProtocolError(

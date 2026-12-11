@@ -41,6 +41,11 @@ export function SignInPage() {
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    if (backend.auth.providerKind !== 'self-hosted') return;
+    void fetch('/api/v1/health', { method: 'GET', credentials: 'same-origin' }).catch(() => undefined);
+  }, [backend]);
+
   const isValidOpastarUsername = (value: string): boolean =>
     value.length >= 3 && value.length <= 48 && /^[a-z0-9]+(\.[a-z0-9]+)*$/.test(value);
 

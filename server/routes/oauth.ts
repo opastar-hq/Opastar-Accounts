@@ -170,21 +170,28 @@ export function createOAuthRouter(deps: {
     let validated: ValidatedAuthorizeParams;
     let session: Awaited<ReturnType<typeof oidcService.resolveAuthenticatedSessionFromRequest>>;
     try {
-      const sessionPromise = oidcService
-        .resolveAuthenticatedSessionFromRequest(req)
-        .catch(() => null);
+      const hasCookie = oidcService.hasSessionCookie(req);
+      const rawPrompt = typeof req.query.prompt === 'string' ? req.query.prompt.trim() : '';
+      const allowStaticFirstPartyFallback = !hasCookie && rawPrompt !== 'none';
+
+      const sessionPromise = hasCookie
+        ? oidcService.resolveAuthenticatedSessionFromRequest(req).catch(() => null)
+        : Promise.resolve(null);
       [validated, session] = await Promise.all([
-        oidcService.validateAuthorizeParams({
-          clientId: req.query.client_id,
-          redirectUri: req.query.redirect_uri,
-          responseType: req.query.response_type,
-          scope: req.query.scope,
-          state: req.query.state,
-          codeChallenge: req.query.code_challenge,
-          codeChallengeMethod: req.query.code_challenge_method,
-          nonce: req.query.nonce,
-          prompt: req.query.prompt,
-        }),
+        oidcService.validateAuthorizeParams(
+          {
+            clientId: req.query.client_id,
+            redirectUri: req.query.redirect_uri,
+            responseType: req.query.response_type,
+            scope: req.query.scope,
+            state: req.query.state,
+            codeChallenge: req.query.code_challenge,
+            codeChallengeMethod: req.query.code_challenge_method,
+            nonce: req.query.nonce,
+            prompt: req.query.prompt,
+          },
+          { allowStaticFirstPartyFallback }
+        ),
         sessionPromise,
       ]);
     } catch (error) {
